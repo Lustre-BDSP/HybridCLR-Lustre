@@ -222,9 +222,29 @@ void InterpreterModule::NotSupportAdjustorThunk()
     il2cpp::vm::Exception::Raise(il2cpp::vm::Exception::GetExecutionEngineException("NotSupportAdjustorThunk"));
 }
 
+// Lustre: the generated table keys value types by "#" + 16 hex digits of the 64-bit FNV-1a hash of their full name (UTF-8),
+// not by the name, so the shipped player carries no type names of the generated game assembly (MethodBridge Generator.cs
+// HashFullName writes the same key; a collision fails generation).
+static void HashFullName(const char* fullName, char key[18])
+{
+    uint64_t h = 14695981039346656037ULL;
+    for (const unsigned char* p = (const unsigned char*)fullName; *p; ++p)
+    {
+        h ^= *p;
+        h *= 1099511628211ULL;
+    }
+    static const char hex[] = "0123456789abcdef";
+    key[0] = '#';
+    for (int i = 0; i < 16; ++i)
+        key[1 + i] = hex[(h >> (60 - 4 * i)) & 0xF];
+    key[17] = 0;
+}
+
 const char* InterpreterModule::GetValueTypeSignature(const char* fullName)
 {
-    auto it = s_fullName2signature.find(fullName);
+    char key[18];
+    HashFullName(fullName, key);
+    auto it = s_fullName2signature.find(key);
     return it != s_fullName2signature.end() ? it->second : "$";
 }
 
