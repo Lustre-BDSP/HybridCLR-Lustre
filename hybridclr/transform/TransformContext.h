@@ -51,6 +51,18 @@ struct IRBasicBlock
     uint32_t ilOffset;
     uint32_t codeOffset;
     std::vector<interpreter::IRCommon*> insts;
+    // at the start of every IL instruction: how many instructions the block has, and the first stack slot that is free (CopyRemover)
+    std::vector<std::pair<uint32_t, int32_t>> stackLimits;
+
+    void AddStackLimit(int32_t firstFreeSlot)
+    {
+        // (the transformer may have taken back the last instruction)
+        while (!stackLimits.empty() && stackLimits.back().first >= insts.size())
+        {
+            stackLimits.pop_back();
+        }
+        stackLimits.push_back({(uint32_t)insts.size(), firstFreeSlot});
+    }
 };
 
 struct ArgVarInfo
@@ -172,6 +184,7 @@ class TransformContext
     std::vector<std::pair<int32_t, int32_t>> switchOffsetsInResolveData;
     std::vector<FlowInfo*> pendingFlows;
     int32_t nextFlowIdx;
+    bool flowChanged = false;
 
     const byte* ipBase;
     const byte* ip;

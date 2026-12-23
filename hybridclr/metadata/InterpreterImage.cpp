@@ -2450,12 +2450,22 @@ const Il2CppType* InterpreterImage::GetModuleIl2CppType(uint32_t moduleRowIndex,
             return GetIl2CppTypeFromTypeHandle(typeDef->typeHandle);
         }
     }
+    // The string heap may hold a name more than once (merged or rewritten assemblies): then only the text is the same.
+    const char* typeNameStr = _rawImage->GetStringFromRawIndex(typeName);
+    const char* typeNamespaceStr = _rawImage->GetStringFromRawIndex(typeNamespace);
+    for (TypeDefinitionDetail& type : _typeDetails)
+    {
+        Il2CppTypeDefinition* typeDef = GetTypeDefinitionByTypeDetail(&type);
+        if (!std::strcmp(il2cpp::vm::GlobalMetadata::GetStringFromIndex(typeDef->nameIndex), typeNameStr) &&
+            !std::strcmp(il2cpp::vm::GlobalMetadata::GetStringFromIndex(typeDef->namespaceIndex), typeNamespaceStr))
+        {
+            return GetIl2CppTypeFromTypeHandle(typeDef->typeHandle);
+        }
+    }
     if (!raiseExceptionIfNotFound)
     {
         return nullptr;
     }
-    const char* typeNameStr = _rawImage->GetStringFromRawIndex(typeName);
-    const char* typeNamespaceStr = _rawImage->GetStringFromRawIndex(typeNamespace);
     il2cpp::vm::Exception::Raise(il2cpp::vm::Exception::GetTypeLoadException(CStringToStringView(typeNamespaceStr), CStringToStringView(typeNameStr),
                                                                              CStringToStringView(_il2cppImage->nameNoExt)));
     return nullptr;

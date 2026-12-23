@@ -152,6 +152,12 @@ class MachineState
         _stackTopIdx = oldTop;
     }
 
+    // whether a frame with this many slots can be entered without a stack overflow (or the stacks being made)
+    bool HasRoomForFrame(int32_t slotNum) const
+    {
+        return _stackTopIdx + slotNum <= _localPoolBottomIdx && _frameTopIdx < _frameCount;
+    }
+
     uint32_t GetFrameTopIdx() const
     {
         return _frameTopIdx;
@@ -376,6 +382,11 @@ class InterpFrameGroup
             std::memset(data, 0, size);
         }
         return data;
+    }
+
+    bool HasRoomForFrame(const InterpMethodInfo* imi) const
+    {
+        return _machineState.HasRoomForFrame((int32_t)imi->maxStackSize);
     }
 
     size_t GetFrameCount() const

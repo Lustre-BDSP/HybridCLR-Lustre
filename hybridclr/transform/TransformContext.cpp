@@ -19,6 +19,8 @@
 // SOFTWARE.
 
 #include "TransformContext.h"
+#include "Transform.h"
+#include "CopyRemover.h"
 
 #include "metadata/GenericMetadata.h"
 #include "vm/Class.h"
@@ -1705,6 +1707,7 @@ bool TransformContext::FindNextFlow()
         if (!nextBb->visited)
         {
             ip = ipBase + fi->offset;
+            flowChanged = true;
             if (!fi->evalStack.empty())
             {
                 std::memcpy(evalStack, &fi->evalStack[0], sizeof(EvalStackVarInfo) * fi->evalStack.size());
@@ -2956,6 +2959,11 @@ void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
         curbb = ip2bb[ipOffset];
         if (curbb != lastBb)
         {
+            // (only when the code runs on into this block: after a jump the stack is another path's)
+            if (lastBb && !flowChanged)
+            {
+                lastBb->AddStackLimit(curStackSize);
+            }
             if (curbb && !curbb->visited)
             {
                 curbb->visited = true;
@@ -2966,6 +2974,9 @@ void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
                 PopBranch();
             }
         }
+
+        flowChanged = false;
+        curbb->AddStackLimit(curStackSize);
 
         switch ((OpcodeValue)*ip)
         {
@@ -3403,7 +3414,8 @@ void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
         {
             uint32_t token = (uint32_t)GetI4LittleEndian(ip + 1);
             ip += 5;
-            shareMethod = image->GetMethodInfoFromToken(tokenCache, token, klassContainer, methodContainer, genericContext);
+            shareMethod = token == kDelegateInvokeSelfToken ? methodInfo
+                                                            : image->GetMethodInfoFromToken(tokenCache, token, klassContainer, methodContainer, genericContext);
         }
         LabelCallVir:
         {
@@ -6219,6 +6231,10 @@ void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
     }
 finish_transform:
 
+    if (depth == 0)
+    {
+        RemoveCopies(irbbs);
+    }
     totalIRSize = 0;
     for (IRBasicBlock* bb : irbbs)
     {
@@ -6361,7 +6377,7 @@ bool TransformContext::TransformSubMethodBody(TransformContext& callingCtx, cons
     metadata::Image* image = metadata::MetadataModule::GetUnderlyingInterpreterImage(methodInfo);
     IL2CPP_ASSERT(image);
 
-    metadata::MethodBody* methodBody = metadata::MethodBodyCache::GetMethodBody(image, methodInfo->token);
+    metadata::MethodBody* methodBody = GetMethodBodyOrDelegateInvoke(image, methodInfo);
     if (methodBody == nullptr || methodBody->ilcodes == nullptr)
     {
         TEMP_FORMAT(errMsg, "Method body is null. %s.%s::%s", methodInfo->klass->namespaze, methodInfo->klass->name, methodInfo->name);
@@ -6374,6 +6390,10 @@ bool TransformContext::TransformSubMethodBody(TransformContext& callingCtx, cons
     {
         ctx.TransformBodyImpl(depth, localVarOffset);
         callingCtx.maxStackSize = std::max(callingCtx.maxStackSize, ctx.maxStackSize);
+        for (const auto& limit : ctx.curbb->stackLimits)
+        {
+            callingCtx.curbb->stackLimits.push_back({limit.first + (uint32_t)callingCtx.curbb->insts.size(), limit.second});
+        }
         callingCtx.curbb->insts.insert(callingCtx.curbb->insts.end(), ctx.curbb->insts.begin(), ctx.curbb->insts.end());
         return true;
     }

@@ -546,24 +546,47 @@ static void InterpreterDelegateInvoke(Il2CppMethodPointer, const MethodInfo* met
     }
 }
 
+// A delegate's constructor has no body of its own; the runtime calls it through its invoker (Delegate.CreateDelegate).
+static void InterpreterDelegateConstruct(Il2CppMethodPointer, const MethodInfo*, void* __this, void** __args, void*)
+{
+    ConstructDelegate((Il2CppDelegate*)__this, (Il2CppObject*)__args[0], *(const MethodInfo**)__args[1]);
+}
+
+static InvokerMethod GetInvokerForMethodOf(Il2CppClass* klass, const char* methodName)
+{
+    if (klass && metadata::IsChildTypeOfMulticastDelegate(klass))
+    {
+        if (!strcmp(methodName, "Invoke"))
+        {
+            return InterpreterDelegateInvoke;
+        }
+        if (!strcmp(methodName, ".ctor"))
+        {
+            return InterpreterDelegateConstruct;
+        }
+    }
+    return InterpreterInvoke;
+}
+
 InvokerMethod InterpreterModule::GetMethodInvoker(const Il2CppMetadataMethodDefinitionHandle methodHandle)
 {
     const Il2CppMethodDefinition methodDef = il2cpp::vm::GlobalMetadata::GetMethodDefinitionFromHandle(methodHandle);
     Il2CppClass* klass = il2cpp::vm::GlobalMetadata::GetTypeInfoFromTypeDefinitionIndex(methodDef.declaringType);
     const char* methodName = il2cpp::vm::GlobalMetadata::GetStringFromIndex(methodDef.nameIndex);
     // special for Delegate::DynamicInvoke
-    return !klass || !metadata::IsChildTypeOfMulticastDelegate(klass) || strcmp(methodName, "Invoke") ? InterpreterInvoke : InterpreterDelegateInvoke;
+    return GetInvokerForMethodOf(klass, methodName);
 }
 
 InvokerMethod InterpreterModule::GetMethodInvoker(const MethodInfo* method)
 {
     Il2CppClass* klass = method->klass;
-    return !klass || !metadata::IsChildTypeOfMulticastDelegate(klass) || strcmp(method->name, "Invoke") ? InterpreterInvoke : InterpreterDelegateInvoke;
+    return GetInvokerForMethodOf(klass, method->name);
 }
 
 bool InterpreterModule::IsImplementsByInterpreter(const MethodInfo* method)
 {
-    return method->invoker_method == InterpreterDelegateInvoke || method->invoker_method == InterpreterInvoke;
+    return method->invoker_method == InterpreterDelegateInvoke || method->invoker_method == InterpreterDelegateConstruct ||
+           method->invoker_method == InterpreterInvoke;
 }
 
 InterpMethodInfo* InterpreterModule::GetInterpMethodInfo(const MethodInfo* methodInfo)

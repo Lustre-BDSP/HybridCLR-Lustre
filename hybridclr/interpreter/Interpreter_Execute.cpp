@@ -1807,6 +1807,191 @@ inline void PopCurExceptionFlowInfo(InterpFrame* frame)
 
 const int32_t kMaxRetValueTypeStackObjectSize = 1024;
 
+// The fast lane: see tools_gen_fastlane.py. Runs instructions until one is not in it, or needs what only Execute can do (an exception, a
+// class initialized, a method transformed, the way back to compiled code); that one is left for Execute with nothing of it done.
+#if defined(__clang__) || defined(__GNUC__)
+#define HYBRIDCLR_FAST_LANE 1
+#define LANE_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#include "Interpreter_FastLane.inc"
+
+#define LANE_NEXT() goto* s_lane[*(const uint16_t*)ip]
+#define LANE_NOT_NULL(ptr)            \
+    if (LANE_UNLIKELY(!(ptr)))      \
+    {                                 \
+        goto LeaveLane;               \
+    }
+#define LANE_IN_ARRAY(arr, index)                                                                          \
+    if (LANE_UNLIKELY(!(arr) || (uint64_t)(int64_t)(index) >= (uint64_t)il2cpp::vm::Array::GetLength(arr))) \
+    {                                                                                                      \
+        goto LeaveLane;                                                                                    \
+    }
+#define LANE_CLASS_READY(klass)                                \
+    if (LANE_UNLIKELY(!IS_CCTOR_FINISH_OR_NO_CCTOR(klass))) \
+    {                                                          \
+        goto LeaveLane;                                        \
+    }
+#define LANE_CAN_ENTER(method)                                                                                                    \
+    if (LANE_UNLIKELY(!(method)->interpData || !IS_CCTOR_FINISH_OR_NO_CCTOR((method)->klass) ||                                 \
+                        !interpFrameGroup.HasRoomForFrame((const InterpMethodInfo*)(method)->interpData)))                        \
+    {                                                                                                                             \
+        goto LeaveLane;                                                                                                           \
+    }
+
+const int kLaneOpcodeSlots = 1024;
+static_assert((int)HiOpcodeEnum::MethodBaseGetCurrentMethod < kLaneOpcodeSlots, "more slots are needed for the fast lane's table");
+
+struct LaneState
+{
+    byte* ip;
+    byte* ipBase;
+    StackObject* localVarBase;
+    const InterpMethodInfo* imi;
+    InterpFrame* frame;
+};
+
+__attribute__((noinline))
+#if defined(__clang__)
+__attribute__((no_stack_protector))
+#endif
+static void RunFastLane(LaneState& state, InterpFrameGroup& interpFrameGroup)
+{
+#define LANE_ENTRY(op) [(int)HiOpcodeEnum::op] = &&L_##op,
+#pragma GCC diagnostic push
+#if defined(__clang__)
+#pragma clang diagnostic ignored "-Winitializer-overrides"
+#pragma clang diagnostic ignored "-Wc99-designator"
+#endif
+    static const void* const s_lane[kLaneOpcodeSlots] = {[0 ... kLaneOpcodeSlots - 1] = &&LeaveLane,
+                                          HYBRIDCLR_LANE_OPCODES(LANE_ENTRY) LANE_ENTRY(CallInterp_void) LANE_ENTRY(CallInterp_ret)
+                                              LANE_ENTRY(CallInterpVirtual_void) LANE_ENTRY(CallInterpVirtual_ret) LANE_ENTRY(RetVar_void)
+                                                  LANE_ENTRY(RetVar_ret_1) LANE_ENTRY(RetVar_ret_2) LANE_ENTRY(RetVar_ret_4) LANE_ENTRY(RetVar_ret_8)
+                                                      LANE_ENTRY(RetVar_ret_12) LANE_ENTRY(RetVar_ret_16) LANE_ENTRY(SetArrayElementVarVar_ref)};
+#pragma GCC diagnostic pop
+#undef LANE_ENTRY
+    byte* ip = state.ip;
+    byte* ipBase = state.ipBase;
+    StackObject* localVarBase = state.localVarBase;
+    const InterpMethodInfo* imi = state.imi;
+    InterpFrame* frame = state.frame;
+
+    LANE_NEXT();
+    HYBRIDCLR_LANE_BODIES
+
+L_CallInterp_void:
+{
+    MethodInfo* method = (MethodInfo*)imi->resolveDatas[*(uint32_t*)(ip + 4)];
+    StackObject* argBase = localVarBase + *(uint16_t*)(ip + 2);
+    LANE_CAN_ENTER(method);
+    if (metadata::IsInstanceMethod(method))
+    {
+        LANE_NOT_NULL(argBase->obj);
+    }
+    CALL_INTERP_VOID((ip + 8), method, argBase);
+    LANE_NEXT();
+}
+L_CallInterp_ret:
+{
+    MethodInfo* method = (MethodInfo*)imi->resolveDatas[*(uint32_t*)(ip + 8)];
+    StackObject* argBase = localVarBase + *(uint16_t*)(ip + 2);
+    void* ret = localVarBase + *(uint16_t*)(ip + 4);
+    LANE_CAN_ENTER(method);
+    if (metadata::IsInstanceMethod(method))
+    {
+        LANE_NOT_NULL(argBase->obj);
+    }
+    CALL_INTERP_RET((ip + 16), method, argBase, ret);
+    LANE_NEXT();
+}
+#define LANE_VIRTUAL_TARGET(methodOffset)                                                                    \
+    const MethodInfo* declared = (const MethodInfo*)imi->resolveDatas[*(uint32_t*)(ip + (methodOffset))];    \
+    StackObject* argBase = localVarBase + *(uint16_t*)(ip + 2);                                              \
+    LANE_NOT_NULL(argBase->obj);                                                                             \
+    if (LANE_UNLIKELY(declared->genericMethod && declared->genericMethod->context.method_inst))            \
+    {                                                                                                        \
+        goto LeaveLane;                                                                                      \
+    }                                                                                                        \
+    const MethodInfo* method = declared;                                                                     \
+    if (metadata::IsVirtualMethod(declared->flags) && !metadata::IsInterface(declared->klass->flags))        \
+    {                                                                                                        \
+        method = il2cpp_codegen_get_virtual_invoke_data(declared->slot, argBase->obj).method;                \
+    }                                                                                                        \
+    else if (metadata::IsVirtualMethod(declared->flags))                                                     \
+    {                                                                                                        \
+        goto LeaveLane;                                                                                      \
+    }                                                                                                        \
+    LANE_CAN_ENTER(method);                                                                                  \
+    if (IS_CLASS_VALUE_TYPE(method->klass))                                                                  \
+    {                                                                                                        \
+        argBase->obj += 1;                                                                                   \
+    }
+L_CallInterpVirtual_void:
+{
+    LANE_VIRTUAL_TARGET(4)
+    CALL_INTERP_VOID((ip + 8), method, argBase);
+    LANE_NEXT();
+}
+L_CallInterpVirtual_ret:
+{
+    LANE_VIRTUAL_TARGET(8)
+    void* ret = localVarBase + *(uint16_t*)(ip + 4);
+    CALL_INTERP_RET((ip + 16), method, argBase, ret);
+    LANE_NEXT();
+}
+#define LANE_RETURN(size)                                          \
+    {                                                              \
+        if (interpFrameGroup.GetFrameCount() <= 1)                 \
+        {                                                          \
+            goto LeaveLane;                                        \
+        }                                                          \
+        void* ret = frame->ret;                                    \
+        frame = interpFrameGroup.LeaveFrame();                     \
+        Copy##size(ret, localVarBase + *(uint16_t*)(ip + 2));      \
+        LOAD_PREV_FRAME();                                         \
+        LANE_NEXT();                                               \
+    }
+L_RetVar_void:
+{
+    if (interpFrameGroup.GetFrameCount() <= 1)
+    {
+        goto LeaveLane;
+    }
+    frame = interpFrameGroup.LeaveFrame();
+    LOAD_PREV_FRAME();
+    LANE_NEXT();
+}
+L_RetVar_ret_1:
+L_RetVar_ret_2:
+L_RetVar_ret_4:
+L_RetVar_ret_8:
+    LANE_RETURN(8)
+L_RetVar_ret_12:
+    LANE_RETURN(12)
+L_RetVar_ret_16:
+    LANE_RETURN(16)
+L_SetArrayElementVarVar_ref:
+{
+    Il2CppArray* arr = *(Il2CppArray**)(localVarBase + *(uint16_t*)(ip + 2));
+    int32_t index = *(int32_t*)(localVarBase + *(uint16_t*)(ip + 4));
+    Il2CppObject* ele = *(Il2CppObject**)(localVarBase + *(uint16_t*)(ip + 6));
+    LANE_IN_ARRAY(arr, index);
+    if (ele && ele->klass != arr->klass->element_class)
+    {
+        goto LeaveLane;
+    }
+    il2cpp_array_setref(arr, index, ele);
+    ip += 8;
+    LANE_NEXT();
+}
+
+LeaveLane:
+    state.ip = ip;
+    state.ipBase = ipBase;
+    state.localVarBase = localVarBase;
+    state.imi = imi;
+    state.frame = frame;
+}
+#endif
+
 void Interpreter::Execute(const MethodInfo* methodInfo, StackObject* args, void* ret)
 {
     MachineState& machine = InterpreterModule::GetCurrentThreadMachineState();
@@ -1828,6 +2013,17 @@ LoopStart:
     {
         for (;;)
         {
+#if HYBRIDCLR_FAST_LANE
+            {
+                LaneState lane = {ip, ipBase, localVarBase, imi, frame};
+                RunFastLane(lane, interpFrameGroup);
+                ip = lane.ip;
+                ipBase = lane.ipBase;
+                localVarBase = lane.localVarBase;
+                imi = lane.imi;
+                frame = lane.frame;
+            }
+#endif
             switch (*(HiOpcodeEnum*)ip)
             {
                 // avoid decrement *ip when compute jump table,  boosts about 5% performance

@@ -31,6 +31,10 @@ namespace hybridclr
 {
 namespace transform
 {
+// the callvirt operand in the body made for a delegate's Invoke: the method being transformed
+const uint32_t kDelegateInvokeSelfToken = 0x06FFFFFF;
+metadata::MethodBody* GetMethodBodyOrDelegateInvoke(metadata::Image* image, const MethodInfo* methodInfo);
+
 class HiTransform
 {
   public:

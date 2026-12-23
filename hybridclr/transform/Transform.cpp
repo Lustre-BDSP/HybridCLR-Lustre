@@ -31,6 +31,48 @@ namespace hybridclr
 namespace transform
 {
 
+// A delegate's Invoke has no IL. It is run as a method when it is itself the target of another delegate (new D2(d1), or a delegate of
+// compiled code over an interpreted one). Its body is then: load the arguments, call this delegate's Invoke (kDelegateInvokeSelfToken),
+// return. One body for each number of parameters, kept for good like every loaded body.
+metadata::MethodBody* GetMethodBodyOrDelegateInvoke(metadata::Image* image, const MethodInfo* methodInfo)
+{
+    if (!metadata::IsChildTypeOfMulticastDelegate(methodInfo->klass) || std::strcmp(methodInfo->name, "Invoke") != 0)
+    {
+        return metadata::MethodBodyCache::GetMethodBody(image, methodInfo->token);
+    }
+    // (transforming holds g_MetadataLock)
+    static metadata::MethodBody* s_bodies[256] = {};
+    uint32_t argCount = (uint32_t)methodInfo->parameters_count + 1;
+    if (argCount > 255)
+    {
+        return nullptr;
+    }
+    metadata::MethodBody*& body = s_bodies[argCount];
+    if (!body)
+    {
+        uint32_t codeSize = argCount * 2 + 6;
+        byte* code = (byte*)HYBRIDCLR_METADATA_MALLOC(codeSize);
+        uint32_t pos = 0;
+        for (uint32_t i = 0; i < argCount; i++)
+        {
+            code[pos++] = 0x0E; // ldarg.s
+            code[pos++] = (byte)i;
+        }
+        code[pos++] = 0x6F; // callvirt
+        for (int32_t i = 0; i < 4; i++)
+        {
+            code[pos++] = (byte)(kDelegateInvokeSelfToken >> (i * 8));
+        }
+        code[pos++] = 0x2A; // ret
+        metadata::MethodBody* newBody = new (HYBRIDCLR_METADATA_MALLOC(sizeof(metadata::MethodBody))) metadata::MethodBody();
+        newBody->ilcodes = code;
+        newBody->codeSize = codeSize;
+        newBody->maxStack = argCount + 1;
+        body = newBody;
+    }
+    return body;
+}
+
 InterpMethodInfo* HiTransform::Transform(const MethodInfo* methodInfo)
 {
     TemporaryMemoryArena pool;
@@ -39,7 +81,7 @@ InterpMethodInfo* HiTransform::Transform(const MethodInfo* methodInfo)
     IL2CPP_ASSERT(image);
 
     metadata::MethodBodyCache::EnableShrinkMethodBodyCache(false);
-    metadata::MethodBody* methodBody = metadata::MethodBodyCache::GetMethodBody(image, methodInfo->token);
+    metadata::MethodBody* methodBody = GetMethodBodyOrDelegateInvoke(image, methodInfo);
     if (methodBody == nullptr || methodBody->ilcodes == nullptr)
     {
         TEMP_FORMAT(errMsg, "Method body is null. %s.%s::%s", methodInfo->klass->namespaze, methodInfo->klass->name, methodInfo->name);
