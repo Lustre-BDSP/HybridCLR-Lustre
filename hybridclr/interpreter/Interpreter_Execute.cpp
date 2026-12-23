@@ -73,7 +73,7 @@ inline bool CheckAddOverflow(int32_t a, int32_t b)
 
 inline bool CheckSubOverflow(int32_t a, int32_t b)
 {
-    return b >= 0 ? (INT32_MAX - b < a) : (INT32_MIN - b > a);
+    return b < 0 ? (INT32_MAX + b < a) : (INT32_MIN + b > a);
 }
 
 inline bool CheckAddOverflowUn(uint32_t a, uint32_t b)
@@ -313,112 +313,82 @@ inline bool CheckConvertOverflow_u8_u8(uint64_t x)
 
 inline bool CheckConvertOverflow_f4_i1(float x)
 {
-    return x < INT8_MIN || x > INT8_MAX || isnan(x);
+    return !(x > -129.0f && x < 128.0f);
 }
 
 inline bool CheckConvertOverflow_f4_u1(float x)
 {
-    return x < 0 || x > UINT8_MAX || isnan(x);
+    return !(x > -1.0f && x < 256.0f);
 }
 
 inline bool CheckConvertOverflow_f4_i2(float x)
 {
-    return x < INT16_MIN || x > INT16_MAX || isnan(x);
+    return !(x > -32769.0f && x < 32768.0f);
 }
 
 inline bool CheckConvertOverflow_f4_u2(float x)
 {
-    return x < 0 || x > UINT16_MAX || isnan(x);
+    return !(x > -1.0f && x < 65536.0f);
 }
 
 inline bool CheckConvertOverflow_f4_i4(float x)
 {
-    if (isnan(x))
-    {
-        return true;
-    }
-    float y = truncf(x);
-    return y != (int32_t)x;
+    return !(x >= -2147483648.0f && x < 2147483648.0f);
 }
 
 inline bool CheckConvertOverflow_f4_u4(float x)
 {
-    if (isnan(x) || x < 0)
-    {
-        return true;
-    }
-    float y = truncf(x);
-    return y != (uint32_t)x;
+    return !(x > -1.0f && x < 4294967296.0f);
 }
 
 inline bool CheckConvertOverflow_f4_i8(float x)
 {
-    if (isnan(x))
-    {
-        return true;
-    }
-    float y = truncf(x);
-    return y != (int64_t)x;
+    return !(x >= -9223372036854775808.0f && x < 9223372036854775808.0f);
 }
 
 inline bool CheckConvertOverflow_f4_u8(float x)
 {
-    if (isnan(x) || x < 0)
-    {
-        return true;
-    }
-    float y = truncf(x);
-    return y != (uint64_t)x;
+    return !(x > -1.0f && x < 18446744073709551616.0f);
 }
 
 inline bool CheckConvertOverflow_f8_i1(double x)
 {
-    return x < INT8_MIN || x > INT8_MAX || isnan(x);
+    return !(x > -129.0 && x < 128.0);
 }
 
 inline bool CheckConvertOverflow_f8_u1(double x)
 {
-    return x < 0 || x > UINT8_MAX || isnan(x);
+    return !(x > -1.0 && x < 256.0);
 }
 
 inline bool CheckConvertOverflow_f8_i2(double x)
 {
-    return x < INT16_MIN || x > INT16_MAX || isnan(x);
+    return !(x > -32769.0 && x < 32768.0);
 }
 
 inline bool CheckConvertOverflow_f8_u2(double x)
 {
-    return x < 0 || x > UINT16_MAX || isnan(x);
+    return !(x > -1.0 && x < 65536.0);
 }
 
 inline bool CheckConvertOverflow_f8_i4(double x)
 {
-    return x < INT32_MIN || x > INT32_MAX || isnan(x);
+    return !(x > -2147483649.0 && x < 2147483648.0);
 }
 
 inline bool CheckConvertOverflow_f8_u4(double x)
 {
-    return x < 0 || x > UINT32_MAX || isnan(x);
+    return !(x > -1.0 && x < 4294967296.0);
 }
 
 inline bool CheckConvertOverflow_f8_i8(double x)
 {
-    if (isnan(x))
-    {
-        return true;
-    }
-    double y = trunc(x);
-    return y != (int64_t)x;
+    return !(x >= -9223372036854775808.0 && x < 9223372036854775808.0);
 }
 
 inline bool CheckConvertOverflow_f8_u8(double x)
 {
-    if (isnan(x) || x < 0)
-    {
-        return true;
-    }
-    double y = trunc(x);
-    return y != (uint64_t)x;
+    return !(x > -1.0 && x < 18446744073709551616.0);
 }
 
 inline int32_t HiDiv(int32_t a, int32_t b)
@@ -1597,7 +1567,9 @@ inline void PushExceptionFlowInfo(InterpFrame* frame, MachineState& machine, con
         }
         frame->exFlowCapaticy += EXCEPTION_FLOW_INFO_ALLOC_BATCH_NUM;
     }
-    frame->exFlowBase[frame->exFlowCount++] = newExFlowInfo;
+    ExceptionFlowInfo* efi = frame->exFlowBase + frame->exFlowCount++;
+    *efi = newExFlowInfo;
+    HYBRIDCLR_SET_WRITE_BARRIER((void**)&efi->ex);
 }
 
 inline void PopPrevExceptionFlowInfo(InterpFrame* frame, ExceptionFlowInfo** curEx)
@@ -1605,7 +1577,9 @@ inline void PopPrevExceptionFlowInfo(InterpFrame* frame, ExceptionFlowInfo** cur
     if (frame->exFlowCount >= 2)
     {
         frame->exFlowBase[frame->exFlowCount - 2] = frame->exFlowBase[frame->exFlowCount - 1];
+        HYBRIDCLR_SET_WRITE_BARRIER((void**)&frame->exFlowBase[frame->exFlowCount - 2].ex);
         --frame->exFlowCount;
+        frame->exFlowBase[frame->exFlowCount] = {};
         if (curEx)
         {
             *curEx = frame->exFlowBase + frame->exFlowCount - 1;
@@ -1618,6 +1592,7 @@ inline void PopCurExceptionFlowInfo(InterpFrame* frame)
     if (frame->exFlowCount >= 1)
     {
         --frame->exFlowCount;
+        frame->exFlowBase[frame->exFlowCount] = {};
     }
 }
 
@@ -1626,79 +1601,80 @@ inline void PopCurExceptionFlowInfo(InterpFrame* frame)
 #define PREPARE_EXCEPTION_AT(_ex_, _firstHanlderIndex_, ipOffset) \
     PushExceptionFlowInfo(frame, machine, {ExceptionFlowType::Exception, (int32_t)(ipOffset), _ex_, _firstHanlderIndex_, 0});
 
-#define FIND_NEXT_EX_HANDLER_OR_UNWIND()                                                                                                            \
-    while (true)                                                                                                                                    \
-    {                                                                                                                                               \
-        ExceptionFlowInfo* efi = frame->GetCurExFlow();                                                                                             \
-        IL2CPP_ASSERT(efi && efi->exFlowType == ExceptionFlowType::Exception);                                                                      \
-        IL2CPP_ASSERT(efi->ex);                                                                                                                     \
-        int32_t exClauseNum = (int32_t)imi->exClauseCount;                                                                                          \
-        for (; efi->nextExClauseIndex < exClauseNum;)                                                                                               \
-        {                                                                                                                                           \
-            for (ExceptionFlowInfo * prevExFlow; (prevExFlow = frame->GetPrevExFlow()) && efi->nextExClauseIndex >= prevExFlow->nextExClauseIndex;) \
-            {                                                                                                                                       \
-                const InterpExceptionClause* prevIec = &imi->exClauses[prevExFlow->nextExClauseIndex - 1];                                          \
-                if (!(prevIec->handlerBeginOffset <= efi->throwOffset && efi->throwOffset < prevIec->handlerEndOffset))                             \
-                {                                                                                                                                   \
-                    PopPrevExceptionFlowInfo(frame, &efi);                                                                                          \
-                }                                                                                                                                   \
-                else                                                                                                                                \
-                {                                                                                                                                   \
-                    break;                                                                                                                          \
-                }                                                                                                                                   \
-            }                                                                                                                                       \
-            const InterpExceptionClause* iec = &imi->exClauses[efi->nextExClauseIndex++];                                                           \
-            if (iec->tryBeginOffset <= efi->throwOffset && efi->throwOffset < iec->tryEndOffset)                                                    \
-            {                                                                                                                                       \
-                switch (iec->flags)                                                                                                                 \
-                {                                                                                                                                   \
-                case CorILExceptionClauseType::Exception:                                                                                           \
-                {                                                                                                                                   \
-                    if (il2cpp::vm::Class::IsAssignableFrom(iec->exKlass, efi->ex->klass))                                                          \
-                    {                                                                                                                               \
-                        ip = ipBase + iec->handlerBeginOffset;                                                                                      \
-                        StackObject* exObj = localVarBase + imi->evalStackBaseOffset;                                                               \
-                        exObj->obj = efi->ex;                                                                                                       \
-                        efi->exFlowType = ExceptionFlowType::Catch;                                                                                 \
-                        goto LoopStart;                                                                                                             \
-                    }                                                                                                                               \
-                    break;                                                                                                                          \
-                }                                                                                                                                   \
-                case CorILExceptionClauseType::Filter:                                                                                              \
-                {                                                                                                                                   \
-                    ip = ipBase + iec->filterBeginOffset;                                                                                           \
-                    StackObject* exObj = localVarBase + imi->evalStackBaseOffset;                                                                   \
-                    exObj->obj = efi->ex;                                                                                                           \
-                    goto LoopStart;                                                                                                                 \
-                }                                                                                                                                   \
-                case CorILExceptionClauseType::Finally:                                                                                             \
-                {                                                                                                                                   \
-                    ip = ipBase + iec->handlerBeginOffset;                                                                                          \
-                    goto LoopStart;                                                                                                                 \
-                }                                                                                                                                   \
-                case CorILExceptionClauseType::Fault:                                                                                               \
-                {                                                                                                                                   \
-                    ip = ipBase + iec->handlerBeginOffset;                                                                                          \
-                    goto LoopStart;                                                                                                                 \
-                }                                                                                                                                   \
-                default:                                                                                                                            \
-                {                                                                                                                                   \
-                    RaiseExecutionEngineException("");                                                                                              \
-                }                                                                                                                                   \
-                }                                                                                                                                   \
-            }                                                                                                                                       \
-        }                                                                                                                                           \
-        frame = interpFrameGroup.LeaveFrame();                                                                                                      \
-        if (frame)                                                                                                                                  \
-        {                                                                                                                                           \
-            LOAD_PREV_FRAME();                                                                                                                      \
-            PREPARE_EXCEPTION_AT(efi->ex, 0, (int32_t)(ip - ipBase - 1 /* ip have move to next instruction when callinterp */));                    \
-        }                                                                                                                                           \
-        else                                                                                                                                        \
-        {                                                                                                                                           \
-            lastUnwindException = efi->ex;                                                                                                          \
-            goto UnWindFail;                                                                                                                        \
-        }                                                                                                                                           \
+#define FIND_NEXT_EX_HANDLER_OR_UNWIND()                                                                                                         \
+    while (true)                                                                                                                                 \
+    {                                                                                                                                            \
+        ExceptionFlowInfo* efi = frame->GetCurExFlow();                                                                                          \
+        IL2CPP_ASSERT(efi && efi->exFlowType == ExceptionFlowType::Exception);                                                                   \
+        IL2CPP_ASSERT(efi->ex);                                                                                                                  \
+        int32_t exClauseNum = (int32_t)imi->exClauseCount;                                                                                       \
+        for (; efi->nextExClauseIndex < exClauseNum;)                                                                                            \
+        {                                                                                                                                        \
+            for (ExceptionFlowInfo * prevExFlow; (prevExFlow = frame->GetPrevExFlow()) && efi->nextExClauseIndex >= prevExFlow->nextExClauseIndex;)\
+            {                                                                                                                                    \
+                const InterpExceptionClause* prevIec = &imi->exClauses[prevExFlow->nextExClauseIndex - 1];                                       \
+                if (!(prevIec->handlerBeginOffset <= efi->throwOffset && efi->throwOffset < prevIec->handlerEndOffset))                          \
+                {                                                                                                                                \
+                    PopPrevExceptionFlowInfo(frame, &efi);                                                                                       \
+                }                                                                                                                                \
+                else                                                                                                                             \
+                {                                                                                                                                \
+                    break;                                                                                                                       \
+                }                                                                                                                                \
+            }                                                                                                                                    \
+            const InterpExceptionClause* iec = &imi->exClauses[efi->nextExClauseIndex++];                                                        \
+            if (iec->tryBeginOffset <= efi->throwOffset && efi->throwOffset < iec->tryEndOffset)                                                 \
+            {                                                                                                                                    \
+                switch (iec->flags)                                                                                                              \
+                {                                                                                                                                \
+                case CorILExceptionClauseType::Exception:                                                                                        \
+                {                                                                                                                                \
+                    if (il2cpp::vm::Class::IsAssignableFrom(iec->exKlass, efi->ex->klass))                                                       \
+                    {                                                                                                                            \
+                        ip = ipBase + iec->handlerBeginOffset;                                                                                   \
+                        StackObject* exObj = localVarBase + imi->evalStackBaseOffset;                                                            \
+                        exObj->obj = efi->ex;                                                                                                    \
+                        efi->exFlowType = ExceptionFlowType::Catch;                                                                              \
+                        goto LoopStart;                                                                                                          \
+                    }                                                                                                                            \
+                    break;                                                                                                                       \
+                }                                                                                                                                \
+                case CorILExceptionClauseType::Filter:                                                                                           \
+                {                                                                                                                                \
+                    ip = ipBase + iec->filterBeginOffset;                                                                                        \
+                    StackObject* exObj = localVarBase + imi->evalStackBaseOffset;                                                                \
+                    exObj->obj = efi->ex;                                                                                                        \
+                    goto LoopStart;                                                                                                              \
+                }                                                                                                                                \
+                case CorILExceptionClauseType::Finally:                                                                                          \
+                {                                                                                                                                \
+                    ip = ipBase + iec->handlerBeginOffset;                                                                                       \
+                    goto LoopStart;                                                                                                              \
+                }                                                                                                                                \
+                case CorILExceptionClauseType::Fault:                                                                                            \
+                {                                                                                                                                \
+                    ip = ipBase + iec->handlerBeginOffset;                                                                                       \
+                    goto LoopStart;                                                                                                              \
+                }                                                                                                                                \
+                default:                                                                                                                         \
+                {                                                                                                                                \
+                    RaiseExecutionEngineException("");                                                                                           \
+                }                                                                                                                                \
+                }                                                                                                                                \
+            }                                                                                                                                    \
+        }                                                                                                                                        \
+        Il2CppException* unwindException = efi->ex;                                                                                              \
+        frame = interpFrameGroup.LeaveFrame();                                                                                                   \
+        if (frame)                                                                                                                               \
+        {                                                                                                                                        \
+            LOAD_PREV_FRAME();                                                                                                                   \
+            PREPARE_EXCEPTION_AT(unwindException, 0, (int32_t)(ip - ipBase - 1 /* ip have move to next instruction when callinterp */));         \
+        }                                                                                                                                        \
+        else                                                                                                                                     \
+        {                                                                                                                                        \
+            lastUnwindException = unwindException;                                                                                               \
+            goto UnWindFail;                                                                                                                     \
+        }                                                                                                                                        \
     }
 
 #define THROW_EX(_ex_, _firstHandlerIndex_)                                                          \
