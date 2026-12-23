@@ -2440,26 +2440,17 @@ void InterpreterImage::ReadMethodDefSig(BlobReader& reader, const Il2CppGenericC
 const Il2CppType* InterpreterImage::GetModuleIl2CppType(uint32_t moduleRowIndex, uint32_t typeNamespace, uint32_t typeName, bool raiseExceptionIfNotFound)
 {
     IL2CPP_ASSERT(moduleRowIndex == 1);
-    uint32_t encodedNamespaceIndex = EncodeWithIndex(typeNamespace);
-    uint32_t encodedNameIndex = EncodeWithIndex(typeName);
-    for (TypeDefinitionDetail& type : _typeDetails)
-    {
-        Il2CppTypeDefinition* typeDef = GetTypeDefinitionByTypeDetail(&type);
-        if (typeDef->namespaceIndex == encodedNamespaceIndex && typeDef->nameIndex == encodedNameIndex)
-        {
-            return GetIl2CppTypeFromTypeHandle(typeDef->typeHandle);
-        }
-    }
-    // The string heap may hold a name more than once (merged or rewritten assemblies): then only the text is the same.
+    // From the table itself: while the image is loading, base types are read before every type definition is filled in. And by text: the
+    // string heap of a merged or rewritten assembly may hold a name more than once.
     const char* typeNameStr = _rawImage->GetStringFromRawIndex(typeName);
     const char* typeNamespaceStr = _rawImage->GetStringFromRawIndex(typeNamespace);
-    for (TypeDefinitionDetail& type : _typeDetails)
+    for (uint32_t row = 1, count = _rawImage->GetTableRowNum(TableType::TYPEDEF); row <= count; row++)
     {
-        Il2CppTypeDefinition* typeDef = GetTypeDefinitionByTypeDetail(&type);
-        if (!std::strcmp(il2cpp::vm::GlobalMetadata::GetStringFromIndex(typeDef->nameIndex), typeNameStr) &&
-            !std::strcmp(il2cpp::vm::GlobalMetadata::GetStringFromIndex(typeDef->namespaceIndex), typeNamespaceStr))
+        TbTypeDef data = _rawImage->ReadTypeDef(row);
+        if ((data.typeName == typeName || !std::strcmp(_rawImage->GetStringFromRawIndex(data.typeName), typeNameStr)) &&
+            (data.typeNamespace == typeNamespace || !std::strcmp(_rawImage->GetStringFromRawIndex(data.typeNamespace), typeNamespaceStr)))
         {
-            return GetIl2CppTypeFromTypeHandle(typeDef->typeHandle);
+            return GetIl2CppTypeFromRawTypeDefIndex(row - 1);
         }
     }
     if (!raiseExceptionIfNotFound)
