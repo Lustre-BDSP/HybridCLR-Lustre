@@ -668,22 +668,22 @@ inline bool CompareCneUn(float a, float b)
 
 inline bool CompareCgtUn(float a, float b)
 {
-    return a > b;
+    return !(a <= b);
 }
 
 inline bool CompareCgeUn(float a, float b)
 {
-    return a >= b;
+    return !(a < b);
 }
 
 inline bool CompareCltUn(float a, float b)
 {
-    return a < b;
+    return !(a >= b);
 }
 
 inline bool CompareCleUn(float a, float b)
 {
-    return a <= b;
+    return !(a > b);
 }
 
 inline bool CompareCneUn(double a, double b)
@@ -693,22 +693,22 @@ inline bool CompareCneUn(double a, double b)
 
 inline bool CompareCgtUn(double a, double b)
 {
-    return a > b;
+    return !(a <= b);
 }
 
 inline bool CompareCgeUn(double a, double b)
 {
-    return a >= b;
+    return !(a < b);
 }
 
 inline bool CompareCltUn(double a, double b)
 {
-    return a < b;
+    return !(a >= b);
 }
 
 inline bool CompareCleUn(double a, double b)
 {
-    return a <= b;
+    return !(a > b);
 }
 
 #pragma endregion
@@ -4408,7 +4408,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCle((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
+                if (!CompareCgt((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4423,7 +4423,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCle((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
+                if (!CompareCgt((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4468,7 +4468,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCleUn((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
+                if (!CompareCgtUn((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4483,7 +4483,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCleUn((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
+                if (!CompareCgtUn((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4528,7 +4528,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareClt((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
+                if (!CompareCge((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4543,7 +4543,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareClt((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
+                if (!CompareCge((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4588,7 +4588,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCltUn((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
+                if (!CompareCgeUn((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4603,7 +4603,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCltUn((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
+                if (!CompareCgeUn((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4648,7 +4648,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCge((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
+                if (!CompareClt((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4663,7 +4663,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCge((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
+                if (!CompareClt((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4708,7 +4708,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCgeUn((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
+                if (!CompareCltUn((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4723,7 +4723,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCgeUn((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
+                if (!CompareCltUn((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4768,7 +4768,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCgt((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
+                if (!CompareCle((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4783,7 +4783,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCgt((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
+                if (!CompareCle((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4828,7 +4828,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCgtUn((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
+                if (!CompareCleUn((*(float*)(localVarBase + __op1)), (*(float*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
@@ -4843,7 +4843,7 @@ LoopStart:
                 uint16_t __op1 = *(uint16_t*)(ip + 2);
                 uint16_t __op2 = *(uint16_t*)(ip + 4);
                 int32_t __offset = *(int32_t*)(ip + 8);
-                if (CompareCgtUn((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
+                if (!CompareCleUn((*(double*)(localVarBase + __op1)), (*(double*)(localVarBase + __op2))))
                 {
                     ip += 16;
                 }
