@@ -185,8 +185,8 @@ Il2CppAssembly* Assembly::Create(const byte* assemblyData, uint64_t length, cons
             RaiseExecutionEngineException("reloading placeholder assembly is not supported!");
         }
         image2 = ass->image;
-        HYBRIDCLR_FREE((void*)ass->image->name);
-        HYBRIDCLR_FREE((void*)ass->image->nameNoExt);
+        // The placeholder's names stay: the runtime keeps pointers to them once somebody has listed the loaded assemblies
+        // (Reflection's assembly name cache, AppDomain.GetAssemblies).
     }
     else
     {
