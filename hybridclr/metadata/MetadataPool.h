@@ -33,7 +33,9 @@ namespace metadata
 template <typename T>
 T* MetadataMallocT()
 {
-    return (T*)HYBRIDCLR_METADATA_MALLOC(sizeof(T));
+    // cleared: callers set only some fields (a type definition's byref, pinned and attrs were whatever the memory held before,
+    // and the vtable of a class then sometimes could not be set up)
+    return (T*)HYBRIDCLR_METADATA_CALLOC(1, sizeof(T));
 }
 
 template <typename T>

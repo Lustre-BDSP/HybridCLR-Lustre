@@ -101,6 +101,21 @@
 #define HYBRIDCLR_METADATA_CALLOC(count, size) il2cpp::vm::MetadataCalloc(count, size)
 #endif
 
+#if defined(HYBRIDCLR_POISON_MEMORY)
+// a test build: memory that nobody cleared holds garbage for certain, not only sometimes
+namespace hybridclr
+{
+inline void* PoisonMemory(void* p, size_t size)
+{
+    return p ? memset(p, 0xcd, size) : p;
+}
+} // namespace hybridclr
+#undef HYBRIDCLR_MALLOC
+#define HYBRIDCLR_MALLOC(size) hybridclr::PoisonMemory(IL2CPP_MALLOC(size), size)
+#undef HYBRIDCLR_METADATA_MALLOC
+#define HYBRIDCLR_METADATA_MALLOC(size) hybridclr::PoisonMemory(il2cpp::vm::MetadataMalloc(size), size)
+#endif
+
 #define HYBRIDCLR_USE_CORECLR_OVERRIDE_EXPLICIT_IMPL 0
 
 namespace hybridclr

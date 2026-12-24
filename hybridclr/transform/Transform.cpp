@@ -87,7 +87,7 @@ InterpMethodInfo* HiTransform::Transform(const MethodInfo* methodInfo)
         TEMP_FORMAT(errMsg, "Method body is null. %s.%s::%s", methodInfo->klass->namespaze, methodInfo->klass->name, methodInfo->name);
         il2cpp::vm::Exception::Raise(il2cpp::vm::Exception::GetExecutionEngineException(errMsg));
     }
-    InterpMethodInfo* result = new (HYBRIDCLR_METADATA_MALLOC(sizeof(InterpMethodInfo))) InterpMethodInfo;
+    InterpMethodInfo* result = new (HYBRIDCLR_METADATA_MALLOC(sizeof(InterpMethodInfo))) InterpMethodInfo();
     il2cpp::utils::dynamic_array<uint64_t> resolveDatas;
     TransformContext ctx(image, methodInfo, *methodBody, pool, resolveDatas);
 
