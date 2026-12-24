@@ -31,6 +31,8 @@ class RuntimeApi
     static void RegisterInternalCalls();
 
     static int32_t LoadMetadataForAOTAssembly(Il2CppArray* dllData, int32_t mode);
+    static int32_t LoadMappedMetadataForAOTAssembly(intptr_t bytes, int32_t length, int32_t mode);
+    static Il2CppReflectionAssembly* LoadMappedAssembly(intptr_t bytes, int32_t length);
 
     static int32_t GetRuntimeOption(int32_t optionId);
     static void SetRuntimeOption(int32_t optionId, int32_t value);

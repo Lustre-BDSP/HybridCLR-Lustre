@@ -40,10 +40,12 @@ class Assembly
 #else
     static Il2CppAssembly* LoadFromBytes(const void* assemblyData, uint64_t length, const void* rawSymbolStoreBytes, uint64_t rawSymbolStoreLength);
 #endif
-    static LoadImageErrorCode LoadMetadataForAOTAssembly(const void* dllBytes, uint32_t dllSize, HomologousImageMode mode);
+    static LoadImageErrorCode LoadMetadataForAOTAssembly(const void* dllBytes, uint32_t dllSize, HomologousImageMode mode, bool bytesStay = false);
+    // the same from memory that stays readable and unchanged for good (a file mapped read-only): not copied, so it costs the process nothing
+    static Il2CppAssembly* LoadFromMappedBytes(const void* assemblyData, uint64_t length);
 
   private:
-    static Il2CppAssembly* Create(const byte* assemblyData, uint64_t length, const byte* rawSymbolStoreBytes, uint64_t rawSymbolStoreLength);
+    static Il2CppAssembly* Create(const byte* assemblyData, uint64_t length, const byte* rawSymbolStoreBytes, uint64_t rawSymbolStoreLength, bool bytesStay = false);
 };
 } // namespace metadata
 } // namespace hybridclr

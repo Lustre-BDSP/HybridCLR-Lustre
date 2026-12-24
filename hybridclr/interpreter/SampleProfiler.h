@@ -14,6 +14,8 @@ class SampleProfiler
   public:
 #if defined(__linux__) && !defined(__ANDROID__)
     static void Start();
+    // a line with the process's own memory (Linux: Anonymous of smaps_rollup), to see what a step of loading costs
+    static void Memory(const char* step);
     static volatile int s_translating;
     struct Translating
     {
@@ -22,6 +24,7 @@ class SampleProfiler
     };
 #else
     static void Start() {}
+    static void Memory(const char*) {}
     struct Translating
     {
         Translating() {}

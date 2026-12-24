@@ -137,7 +137,14 @@ Il2CppAssembly* Assembly::LoadFromBytes(const void* assemblyData, uint64_t lengt
     return ass;
 }
 
-Il2CppAssembly* Assembly::Create(const byte* assemblyData, uint64_t length, const byte* rawSymbolStoreBytes, uint64_t rawSymbolStoreLength)
+Il2CppAssembly* Assembly::LoadFromMappedBytes(const void* assemblyData, uint64_t length)
+{
+    Il2CppAssembly* ass = Create((const byte*)assemblyData, length, nullptr, 0, true);
+    RunModuleInitializer(ass->image);
+    return ass;
+}
+
+Il2CppAssembly* Assembly::Create(const byte* assemblyData, uint64_t length, const byte* rawSymbolStoreBytes, uint64_t rawSymbolStoreLength, bool bytesStay)
 {
     interpreter::SampleProfiler::Start();
     il2cpp::os::FastAutoLock lock(&il2cpp::vm::g_MetadataLock);
@@ -154,7 +161,12 @@ Il2CppAssembly* Assembly::Create(const byte* assemblyData, uint64_t length, cons
     }
     InterpreterImage* image = new InterpreterImage(imageId);
 
-    assemblyData = (const byte*)CopyBytes(assemblyData, length);
+    interpreter::SampleProfiler::Memory("assembly: before copy");
+    if (!bytesStay)
+    {
+        assemblyData = (const byte*)CopyBytes(assemblyData, length);
+    }
+    interpreter::SampleProfiler::Memory("assembly: before tables");
     LoadImageErrorCode err = image->Load(assemblyData, (size_t)length);
 
     if (err != LoadImageErrorCode::OK)
@@ -205,13 +217,15 @@ Il2CppAssembly* Assembly::Create(const byte* assemblyData, uint64_t length, cons
     image2->nameNoExt = ass->aname.name;
     image2->assembly = ass;
 
+    interpreter::SampleProfiler::Memory("assembly: before runtime metadata");
     image->InitRuntimeMetadatas();
 
+    interpreter::SampleProfiler::Memory("assembly: ready");
     il2cpp::vm::MetadataCache::RegisterInterpreterAssembly(ass);
     return ass;
 }
 
-LoadImageErrorCode Assembly::LoadMetadataForAOTAssembly(const void* dllBytes, uint32_t dllSize, HomologousImageMode mode)
+LoadImageErrorCode Assembly::LoadMetadataForAOTAssembly(const void* dllBytes, uint32_t dllSize, HomologousImageMode mode, bool bytesStay)
 {
     il2cpp::os::FastAutoLock lock(&il2cpp::vm::g_MetadataLock);
 
@@ -228,7 +242,7 @@ LoadImageErrorCode Assembly::LoadMetadataForAOTAssembly(const void* dllBytes, ui
         return LoadImageErrorCode::INVALID_HOMOLOGOUS_MODE;
     }
 
-    LoadImageErrorCode err = image->Load((byte*)CopyBytes(dllBytes, dllSize), dllSize);
+    LoadImageErrorCode err = image->Load(bytesStay ? (byte*)dllBytes : (byte*)CopyBytes(dllBytes, dllSize), dllSize);
     if (err != LoadImageErrorCode::OK)
     {
         delete image;
@@ -256,6 +270,7 @@ LoadImageErrorCode Assembly::LoadMetadataForAOTAssembly(const void* dllBytes, ui
         return LoadImageErrorCode::HOMOLOGOUS_ASSEMBLY_HAS_BEEN_LOADED;
     }
     image->InitRuntimeMetadatas();
+    interpreter::SampleProfiler::Memory("aot metadata: one more");
     AOTHomologousImage::RegisterLocked(image, lock);
     return LoadImageErrorCode::OK;
 }

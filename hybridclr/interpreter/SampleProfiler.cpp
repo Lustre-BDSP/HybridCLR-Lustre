@@ -104,6 +104,33 @@ static void* Writer(void*)
     return nullptr;
 }
 
+void SampleProfiler::Memory(const char* step)
+{
+    const char* path = std::getenv("HYBRIDCLR_PROFILE");
+    if (!path)
+    {
+        return;
+    }
+    long kb = 0;
+    if (FILE* f = std::fopen("/proc/self/smaps_rollup", "r"))
+    {
+        char line[256];
+        while (std::fgets(line, sizeof(line), f))
+        {
+            if (std::sscanf(line, "Anonymous: %ld kB", &kb) == 1)
+            {
+                break;
+            }
+        }
+        std::fclose(f);
+    }
+    if (FILE* f = std::fopen((std::string(path) + ".mem").c_str(), "a"))
+    {
+        std::fprintf(f, "%s %.1f MB\n", step, kb / 1024.0);
+        std::fclose(f);
+    }
+}
+
 void SampleProfiler::Start()
 {
     const char* path = std::getenv("HYBRIDCLR_PROFILE");

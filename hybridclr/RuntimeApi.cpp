@@ -25,6 +25,7 @@
 #include "vm/Array.h"
 #include "vm/Exception.h"
 #include "vm/Class.h"
+#include "vm/Reflection.h"
 
 #include "metadata/MetadataModule.h"
 #include "metadata/MetadataUtil.h"
@@ -37,6 +38,9 @@ void RuntimeApi::RegisterInternalCalls()
 {
     il2cpp::vm::InternalCalls::Add("HybridCLR.RuntimeApi::LoadMetadataForAOTAssembly(System.Byte[],HybridCLR.HomologousImageMode)",
                                    (Il2CppMethodPointer)LoadMetadataForAOTAssembly);
+    il2cpp::vm::InternalCalls::Add("HybridCLR.RuntimeApi::LoadMappedMetadataForAOTAssembly(System.IntPtr,System.Int32,HybridCLR.HomologousImageMode)",
+                                   (Il2CppMethodPointer)LoadMappedMetadataForAOTAssembly);
+    il2cpp::vm::InternalCalls::Add("HybridCLR.RuntimeApi::LoadMappedAssembly(System.IntPtr,System.Int32)", (Il2CppMethodPointer)LoadMappedAssembly);
     il2cpp::vm::InternalCalls::Add("HybridCLR.RuntimeApi::GetRuntimeOption(HybridCLR.RuntimeOptionId)", (Il2CppMethodPointer)GetRuntimeOption);
     il2cpp::vm::InternalCalls::Add("HybridCLR.RuntimeApi::SetRuntimeOption(HybridCLR.RuntimeOptionId,System.Int32)", (Il2CppMethodPointer)SetRuntimeOption);
     il2cpp::vm::InternalCalls::Add("HybridCLR.RuntimeApi::PreJitClass(System.Type)", (Il2CppMethodPointer)PreJitClass);
@@ -51,6 +55,24 @@ int32_t RuntimeApi::LoadMetadataForAOTAssembly(Il2CppArray* dllBytes, int32_t mo
     }
     return (int32_t)hybridclr::metadata::Assembly::LoadMetadataForAOTAssembly(
         il2cpp::vm::Array::GetFirstElementAddress(dllBytes), il2cpp::vm::Array::GetByteLength(dllBytes), (hybridclr::metadata::HomologousImageMode)mode);
+}
+
+int32_t RuntimeApi::LoadMappedMetadataForAOTAssembly(intptr_t bytes, int32_t length, int32_t mode)
+{
+    if (!bytes)
+    {
+        il2cpp::vm::Exception::RaiseNullReferenceException();
+    }
+    return (int32_t)hybridclr::metadata::Assembly::LoadMetadataForAOTAssembly((const void*)bytes, (uint32_t)length, (hybridclr::metadata::HomologousImageMode)mode, true);
+}
+
+Il2CppReflectionAssembly* RuntimeApi::LoadMappedAssembly(intptr_t bytes, int32_t length)
+{
+    if (!bytes)
+    {
+        il2cpp::vm::Exception::RaiseNullReferenceException();
+    }
+    return il2cpp::vm::Reflection::GetAssemblyObject(hybridclr::metadata::Assembly::LoadFromMappedBytes((const void*)bytes, (uint64_t)length));
 }
 
 int32_t RuntimeApi::GetRuntimeOption(int32_t optionId)
