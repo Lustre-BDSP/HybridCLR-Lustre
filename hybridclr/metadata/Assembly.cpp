@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 #include "Assembly.h"
+#include "../interpreter/SampleProfiler.h"
 
 #include <cstring>
 #include <iostream>
@@ -138,6 +139,7 @@ Il2CppAssembly* Assembly::LoadFromBytes(const void* assemblyData, uint64_t lengt
 
 Il2CppAssembly* Assembly::Create(const byte* assemblyData, uint64_t length, const byte* rawSymbolStoreBytes, uint64_t rawSymbolStoreLength)
 {
+    interpreter::SampleProfiler::Start();
     il2cpp::os::FastAutoLock lock(&il2cpp::vm::g_MetadataLock);
 
     if (!assemblyData)

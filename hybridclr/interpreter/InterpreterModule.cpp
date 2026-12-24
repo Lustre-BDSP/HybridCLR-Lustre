@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 #include "InterpreterModule.h"
+#include "SampleProfiler.h"
 
 #include "Interpreter.h"
 
@@ -605,6 +606,7 @@ InterpMethodInfo* InterpreterModule::GetInterpMethodInfo(const MethodInfo* metho
     }
     IL2CPP_ASSERT(methodInfo->isInterpterImpl);
 
+    SampleProfiler::Translating translating;
     il2cpp::vm::Class::Init(methodInfo->klass);
     InterpMethodInfo* imi = transform::HiTransform::Transform(methodInfo);
     il2cpp::os::Atomic::FullMemoryBarrier();

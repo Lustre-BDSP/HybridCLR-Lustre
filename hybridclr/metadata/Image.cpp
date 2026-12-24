@@ -1082,6 +1082,12 @@ const FieldInfo* Image::GetFieldInfoFromToken(Token2RuntimeHandleMap& tokenCache
         genericContext != nullptr ? il2cpp::metadata::GenericMetadata::InflateIfNeeded(fri.containerType, genericContext, true) : fri.containerType;
     const FieldInfo* fieldInfo = GetFieldInfoFromFieldRef(*resultType, fri.fieldIndex);
     il2cpp::vm::Class::Init(fieldInfo->parent);
+    if (fieldInfo->parent->is_generic && IsInstanceField(fieldInfo->type))
+    {
+        // an open generic type has no layout: every offset would be 0, the object's header
+        TEMP_FORMAT(errMsg, "field %s.%s::%s is named on an open generic type", fieldInfo->parent->namespaze, fieldInfo->parent->name, fieldInfo->name);
+        RaiseExecutionEngineException(errMsg);
+    }
     tokenCache.insert({key, (void*)fieldInfo});
     return fieldInfo;
 }

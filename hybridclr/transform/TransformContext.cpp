@@ -2686,7 +2686,8 @@ static const MethodInfo* FindRedirectCreateString(const MethodInfo* shareMethod)
     void* iter = nullptr;
     for (const MethodInfo* searchMethod; (searchMethod = il2cpp::vm::Class::GetMethods(il2cpp_defaults.string_class, &iter)) != nullptr;)
     {
-        if (searchMethod->parameters_count != paramCount || std::strcmp(searchMethod->name, "CreateString"))
+        // (the class library of .NET 10 calls them Ctor, and they are static)
+        if (searchMethod->parameters_count != paramCount || (std::strcmp(searchMethod->name, "CreateString") && std::strcmp(searchMethod->name, "Ctor")))
         {
             continue;
         }
@@ -4572,6 +4573,11 @@ void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
             if (klass == il2cpp_defaults.string_class)
             {
                 const MethodInfo* searchMethod = FindRedirectCreateString(shareMethod);
+                if (searchMethod && !IsInstanceMethod(searchMethod))
+                {
+                    shareMethod = searchMethod;
+                    goto LabelCall;
+                }
                 if (searchMethod)
                 {
                     // insert nullptr to eval stack

@@ -201,6 +201,11 @@ class MachineState
         _frameTopIdx -= count;
     }
 
+    const InterpFrame* GetFrameAt(int32_t idx) const
+    {
+        return _frameBase + idx;
+    }
+
     InterpFrame* GetTopFrame() const
     {
         if (_frameTopIdx > 0)
