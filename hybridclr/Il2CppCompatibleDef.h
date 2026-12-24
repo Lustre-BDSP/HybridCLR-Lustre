@@ -101,7 +101,7 @@
 #define HYBRIDCLR_METADATA_CALLOC(count, size) il2cpp::vm::MetadataCalloc(count, size)
 #endif
 
-#if defined(HYBRIDCLR_POISON_MEMORY)
+#if defined(HYBRIDCLR_POISON_MEMORY) || IL2CPP_DEBUG
 #include <cstring>
 // a test build: memory that nobody cleared holds garbage for certain, not only sometimes
 namespace hybridclr
