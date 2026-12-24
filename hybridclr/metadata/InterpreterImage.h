@@ -405,6 +405,13 @@ class InterpreterImage : public Image
         return it != _classLayouts.end() ? it->second.packingSize : 0;
     }
 
+    // the length of a struct with [InlineArray(length)], whose one field is repeated that often; -1 for any other type
+    int32_t GetInlineArrayLength(const Il2CppMetadataTypeHandle typeHandle) const
+    {
+        auto it = _inlineArrayLengths.find(GetTypeRawIndex(typeHandle));
+        return it != _inlineArrayLengths.end() ? it->second : -1;
+    }
+
     TbClassLayout GetClassLayout(const Il2CppMetadataTypeHandle typeHandle) const
     {
         int32_t typeIndex = GetTypeRawIndex(typeHandle);
@@ -696,6 +703,7 @@ class InterpreterImage : public Image
     Il2CppType2TypeDeclaringTreeMap _cacheTrees;
     CustomAttributeDataWriter _constValues;
 
+    std::unordered_map<uint32_t, int32_t> _inlineArrayLengths; // by raw type index
     std::unordered_map<uint32_t, CustomAttributesInfo> _tokenCustomAttributes;
     std::vector<Il2CppCustomAttributeTypeRange> _customAttributeHandles;
 

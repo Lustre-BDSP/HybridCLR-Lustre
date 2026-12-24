@@ -105,6 +105,11 @@ bool Image::IsValueTypeFromToken(TableType tableType, uint32_t rowIndex)
 
 bool Image::IsThreadStaticCtorToken(TableType tableType, uint32_t rowIndex)
 {
+    return IsCtorOfAttribute(tableType, rowIndex, "System", "ThreadStaticAttribute");
+}
+
+bool Image::IsCtorOfAttribute(TableType tableType, uint32_t rowIndex, const char* namespaceName, const char* name)
+{
     if (tableType != TableType::MEMBERREF)
     {
         return false;
@@ -118,12 +123,12 @@ bool Image::IsThreadStaticCtorToken(TableType tableType, uint32_t rowIndex)
     const Il2CppType* type = ReadTypeFromTypeRef(DecodeMemberRefParentRowIndex(data.classIdx));
     const Il2CppTypeDefinition typeDef = GetUnderlyingTypeDefinition(type);
     const char* strNamespace = il2cpp::vm::GlobalMetadata::GetStringFromIndex(typeDef.namespaceIndex);
-    if (std::strcmp(strNamespace, "System"))
+    if (std::strcmp(strNamespace, namespaceName))
     {
         return false;
     }
     const char* strName = il2cpp::vm::GlobalMetadata::GetStringFromIndex(typeDef.nameIndex);
-    return std::strcmp(strName, "ThreadStaticAttribute") == 0;
+    return std::strcmp(strName, name) == 0;
 }
 
 void Image::ReadMemberRefParentFromToken(const Il2CppGenericContainer* klassGenericContainer, const Il2CppGenericContainer* methodGenericContainer,

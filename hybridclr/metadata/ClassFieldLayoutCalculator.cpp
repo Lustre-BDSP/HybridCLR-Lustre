@@ -473,6 +473,13 @@ void ClassFieldLayoutCalculator::CalcClassNotStaticFields(const Il2CppType* type
             layoutData.classSize = layoutData.actualClassSize = IL2CPP_SIZEOF_STRUCT_WITH_NO_INSTANCE_FIELDS + sizeof(Il2CppObject);
             layoutData.nativeSize = IL2CPP_SIZEOF_STRUCT_WITH_NO_INSTANCE_FIELDS;
         }
+        int32_t inlineArrayLength = isValueType && instanceFields.size() == 1 && IsInterpreterType(typeDef) ? MetadataModule::GetImage(typeDefHandle)->GetInlineArrayLength(typeDefHandle) : -1;
+        if (inlineArrayLength > 0)
+        {
+            SizeAndAlignment sa = GetTypeSizeAndAlignment(instanceFields[0]->type);
+            layoutData.classSize = layoutData.actualClassSize = sizeof(Il2CppObject) + sa.size * inlineArrayLength;
+            layoutData.nativeSize = sa.nativeSize * inlineArrayLength;
+        }
         layout.alignment = layoutData.minimumAlignment;
         layout.actualSize = layoutData.actualClassSize;
         layout.instanceSize = layoutData.classSize;

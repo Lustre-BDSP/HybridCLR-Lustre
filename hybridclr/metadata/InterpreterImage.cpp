@@ -737,6 +737,18 @@ void InterpreterImage::InitCustomAttributes()
         // ReadMethodRefInfoFromToken(nullptr, nullptr, , ca.attrCtorMethod);
         _customAttribues.push_back({ctorMethodToken, data.value});
 
+        if (parentType == TableType::TYPEDEF && IsCtorOfAttribute(ctorMethodTableType, ctorMethodRowIndex, "System.Runtime.CompilerServices", "InlineArrayAttribute"))
+        {
+            // the value: 01 00, the length as int32
+            BlobReader reader = _rawImage->GetBlobReaderByRawIndex(data.value);
+            if (reader.GetLength() >= 6)
+            {
+                int32_t length;
+                std::memcpy(&length, reader.GetData() + 2, sizeof(length));
+                _inlineArrayLengths[parentRowIndex - 1] = length;
+                _typesDefines[parentRowIndex - 1].bitfield |= (1 << (il2cpp::vm::kBitHasInlineArray - 1));
+            }
+        }
         if (parentType == TableType::FIELD)
         {
             // try set thread static flags

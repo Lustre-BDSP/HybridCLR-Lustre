@@ -2722,6 +2722,46 @@ void TransformContext::TransformBody(int32_t depth, int32_t localVarOffset, inte
     BuildInterpMethodInfo(result);
 }
 
+static const MethodInfo* FindStaticInterfaceMethod(metadata::Image* image, Il2CppClass* klass, const MethodInfo* method)
+{
+    const MethodInfo* impl = image->FindImplMethod(klass, method);
+    if (impl && !hybridclr::metadata::IsInstanceMethod(impl) && !hybridclr::metadata::IsInterface(impl->klass->flags))
+    {
+        return impl;
+    }
+    // by name (an explicit implementation is called <interface>.<name>) and signature
+    size_t nameLen = std::strlen(method->name);
+    for (Il2CppClass* type = klass; type; type = type->parent)
+    {
+        void* iter = nullptr;
+        while (const MethodInfo* m = il2cpp::vm::Class::GetMethods(type, &iter))
+        {
+            size_t len = std::strlen(m->name);
+            if (hybridclr::metadata::IsInstanceMethod(m) || m->parameters_count != method->parameters_count || len < nameLen ||
+                std::strcmp(m->name + len - nameLen, method->name) || (len > nameLen && m->name[len - nameLen - 1] != '.') ||
+                !il2cpp::metadata::Il2CppTypeEqualityComparer::AreEqual(m->return_type, method->return_type))
+            {
+                continue;
+            }
+            bool same = true;
+            for (uint8_t i = 0; same && i < m->parameters_count; i++)
+            {
+                same = il2cpp::metadata::Il2CppTypeEqualityComparer::AreEqual(GET_METHOD_PARAMETER_TYPE(m->parameters[i]), GET_METHOD_PARAMETER_TYPE(method->parameters[i]));
+            }
+            if (same)
+            {
+                return m;
+            }
+        }
+    }
+    if (method->flags & METHOD_ATTRIBUTE_ABSTRACT)
+    {
+        TEMP_FORMAT(errMsg, "No static method for %s.%s::%s", method->klass->namespaze, method->klass->name, method->name);
+        RaiseExecutionEngineException(errMsg);
+    }
+    return method;
+}
+
 void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
 {
 #pragma region header
@@ -6029,13 +6069,20 @@ void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
                 IL2CPP_ASSERT(conKlass);
                 ip += 6;
 
-                IL2CPP_ASSERT(*ip == (uint8_t)OpcodeValue::CALLVIRT);
+                IL2CPP_ASSERT(*ip == (uint8_t)OpcodeValue::CALLVIRT || *ip == (uint8_t)OpcodeValue::CALL);
                 uint32_t methodToken = (uint32_t)GetI4LittleEndian(ip + 1);
                 ip += 5;
 
                 // TODO token cache optimistic
                 shareMethod = const_cast<MethodInfo*>(image->GetMethodInfoFromToken(tokenCache, methodToken, klassContainer, methodContainer, genericContext));
                 IL2CPP_ASSERT(shareMethod);
+
+                if (!hybridclr::metadata::IsInstanceMethod(shareMethod))
+                {
+                    // a static member of an interface (static abstract / virtual): the type itself has it, or the interface's own body runs
+                    shareMethod = FindStaticInterfaceMethod(image, conKlass, shareMethod);
+                    goto LabelCall;
+                }
 
                 int32_t resolvedTotalArgNum = shareMethod->parameters_count + 1;
 
@@ -6045,7 +6092,7 @@ void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
                 {
                     // impl in self
                     const MethodInfo* implMethod = image->FindImplMethod(conKlass, shareMethod);
-                    if (implMethod->klass == conKlass)
+                    if (implMethod && implMethod->klass == conKlass)
                     {
                         shareMethod = implMethod;
                         goto LabelCall;

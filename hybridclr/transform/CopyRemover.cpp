@@ -2,6 +2,8 @@
 
 #include "CopyRemover.h"
 
+#include <cstdlib>
+
 #include "../interpreter/Instruction.h"
 
 using namespace hybridclr::interpreter;
@@ -253,6 +255,11 @@ class BlockCopyRemover
 
 void RemoveCopies(std::vector<IRBasicBlock*>& blocks)
 {
+    static const bool s_off = std::getenv("HYBRIDCLR_KEEP_COPIES") != nullptr; // (to tell a fault of this pass from others)
+    if (s_off)
+    {
+        return;
+    }
     bool addressTaken = false;
     for (IRBasicBlock* block : blocks)
     {

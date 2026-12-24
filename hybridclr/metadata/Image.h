@@ -93,6 +93,8 @@ class Image
     // misc
     bool IsValueTypeFromToken(TableType tableType, uint32_t rowIndex);
     bool IsThreadStaticCtorToken(TableType tableType, uint32_t rowIndex);
+    // whether the constructor of a custom attribute is one of this class of another assembly
+    bool IsCtorOfAttribute(TableType tableType, uint32_t rowIndex, const char* namespaceName, const char* name);
     void ReadMemberRefParentFromToken(const Il2CppGenericContainer* klassGenericContainer, const Il2CppGenericContainer* methodGenericContainer,
                                       TableType tableType, uint32_t rowIndex, ResolveMemberRefParent& ret);
     const Il2CppType* ReadTypeFromMemberRefParent(const Il2CppGenericContainer* klassGenericContainer, const Il2CppGenericContainer* methodGenericContainer,

@@ -372,8 +372,13 @@ class TransformContext
 
     bool TryAddInstinctInstruments(const MethodInfo* method)
     {
-        return TryAddInstinctInstrumentsByName(method) || TryAddArrayInstinctInstruments(method);
+        return TryAddInstinctInstrumentsByName(method) || TryAddArrayInstinctInstruments(method) || TryAddUnsafeInstruments(method);
     }
+
+    // System.Runtime.CompilerServices.Unsafe and what else the class library leaves to the JIT (TransformContext_Unsafe.cpp)
+    bool TryAddUnsafeInstruments(const MethodInfo* method);
+    void AddLoadObject(Il2CppClass* klass);
+    void AddStoreObject(Il2CppClass* klass);
 
     bool TryAddInstinctInstrumentsByName(const MethodInfo* method);
     bool TryAddArrayInstinctInstruments(const MethodInfo* method);

@@ -396,6 +396,12 @@ void InterpreterModule::Managed2NativeCallByReflectionInvoke(const MethodInfo* m
             invokeParams[i] = argValue->ptr;
         }
     }
+#if HYBRIDCLR_UNITY_VERSION >= 70000000
+    if (il2cpp::metadata::GenericMethod::InvokeFullyShared(method, thisPtr, invokeParams, ret))
+    {
+        return;
+    }
+#endif
     method->invoker_method(method->methodPointerCallByInterp, method, thisPtr, invokeParams, ret);
 }
 
