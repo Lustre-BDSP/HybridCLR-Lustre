@@ -405,6 +405,18 @@ class InterpreterImage : public Image
         return it != _classLayouts.end() ? it->second.packingSize : 0;
     }
 
+    // the raw blob index of a field's [MarshalAs], 0 without one
+    uint32_t GetFieldMarshalBlob(uint32_t fieldToken) const
+    {
+        auto it = _fieldMarshalBlobs.find(DecodeTokenRowIndex(fieldToken));
+        return it != _fieldMarshalBlobs.end() ? it->second : 0;
+    }
+
+    BlobReader GetBlobReaderByRawIndex(uint32_t rawIndex) const
+    {
+        return _rawImage->GetBlobReaderByRawIndex(rawIndex);
+    }
+
     // the length of a struct with [InlineArray(length)], whose one field is repeated that often; -1 for any other type
     int32_t GetInlineArrayLength(const Il2CppMetadataTypeHandle typeHandle) const
     {
@@ -704,6 +716,7 @@ class InterpreterImage : public Image
     CustomAttributeDataWriter _constValues;
 
     std::unordered_map<uint32_t, int32_t> _inlineArrayLengths; // by raw type index
+    std::unordered_map<uint32_t, uint32_t> _fieldMarshalBlobs; // by row in the Field table
     std::unordered_map<uint32_t, CustomAttributesInfo> _tokenCustomAttributes;
     std::vector<Il2CppCustomAttributeTypeRange> _customAttributeHandles;
 

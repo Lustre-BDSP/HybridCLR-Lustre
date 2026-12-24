@@ -383,6 +383,7 @@ class RawImageBase
     TABLE1(StandAloneSig, TableType::STANDALONESIG, signature)
     TABLE3(MethodImpl, TableType::METHODIMPL, classIdx, methodBody, methodDeclaration)
     TABLE2(FieldRVA, TableType::FIELDRVA, rva, field)
+    TABLE2(FieldMarshal, TableType::FIELDMARSHAL, parent, nativeType)
     TABLE2(FieldLayout, TableType::FIELDLAYOUT, offset, field)
     TABLE4(Constant, TableType::CONSTANT, type, padding, parent, value)
     TABLE2(MethodSpec, TableType::METHODSPEC, method, instantiation)

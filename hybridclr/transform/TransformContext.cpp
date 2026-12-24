@@ -2870,21 +2870,15 @@ void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
     Token2RuntimeHandleMap tokenCache(64);
 
     bool inMethodInlining = depth > 0;
+    bool checkCalledObject = false;
 
     hybridclr::metadata::PDBImage* pdbImage = image->GetPDBImage();
     ir2offsetMap = pdbImage && !inMethodInlining ? new IR2OffsetMap(body.codeSize) : nullptr;
 
     if (inMethodInlining)
     {
-        if (instanceCall)
-        {
-            if (std::strcmp(methodInfo->name, ".ctor"))
-            {
-                CreateAddIR(irCheckNull, CheckThrowIfNullVar);
-                irCheckNull->obj = args[0].argLocOffset;
-            }
-        }
-        else
+        // (whether an instance call checks its object is the caller's business: callvirt does, call does not)
+        if (!instanceCall)
         {
             if (!IS_CCTOR_FINISH_OR_NO_CCTOR(methodInfo->klass))
             {
@@ -3280,6 +3274,7 @@ void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
             ip += 5;
             shareMethod = const_cast<MethodInfo*>(image->GetMethodInfoFromToken(tokenCache, token, klassContainer, methodContainer, genericContext));
             IL2CPP_ASSERT(shareMethod);
+            checkCalledObject = false; // ECMA-335 III.3.19: call takes any object reference, null as well
         }
 
         LabelCall:
@@ -3306,6 +3301,11 @@ void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
             if (hybridclr::metadata::IsInterpreterImplement(shareMethod))
             {
                 uint16_t argBaseOffset = (uint16_t)GetEvalStackOffset(callArgEvalStackIdxBase);
+                if (checkCalledObject && resolvedIsInstanceMethod)
+                {
+                    CreateAddIR(irCheckNull, CheckThrowIfNullVar);
+                    irCheckNull->obj = argBaseOffset;
+                }
 
                 if (hybridclr::metadata::IsPInvokeMethod(shareMethod->flags))
                 {
@@ -3463,6 +3463,7 @@ void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
             IL2CPP_ASSERT(hybridclr::metadata::IsInstanceMethod(shareMethod));
             if ((!metadata::IsVirtualMethod(shareMethod->flags)) || metadata::IsSealed(shareMethod->flags))
             {
+                checkCalledObject = true;
                 goto LabelCall;
             }
 

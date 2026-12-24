@@ -1882,10 +1882,6 @@ L_CallInterp_void:
     MethodInfo* method = (MethodInfo*)imi->resolveDatas[*(uint32_t*)(ip + 4)];
     StackObject* argBase = localVarBase + *(uint16_t*)(ip + 2);
     LANE_CAN_ENTER(method);
-    if (metadata::IsInstanceMethod(method))
-    {
-        LANE_NOT_NULL(argBase->obj);
-    }
     CALL_INTERP_VOID((ip + 8), method, argBase);
     LANE_NEXT();
 }
@@ -1895,10 +1891,6 @@ L_CallInterp_ret:
     StackObject* argBase = localVarBase + *(uint16_t*)(ip + 2);
     void* ret = localVarBase + *(uint16_t*)(ip + 4);
     LANE_CAN_ENTER(method);
-    if (metadata::IsInstanceMethod(method))
-    {
-        LANE_NOT_NULL(argBase->obj);
-    }
     CALL_INTERP_RET((ip + 16), method, argBase, ret);
     LANE_NEXT();
 }
@@ -5352,10 +5344,6 @@ LoopStart:
             {
                 MethodInfo* __methodInfo = ((MethodInfo*)imi->resolveDatas[*(uint32_t*)(ip + 4)]);
                 uint16_t __argBase = *(uint16_t*)(ip + 2);
-                if (metadata::IsInstanceMethod(__methodInfo))
-                {
-                    CHECK_NOT_NULL_THROW((localVarBase + __argBase)->obj);
-                }
                 CALL_INTERP_VOID((ip + 8), __methodInfo, (StackObject*)(void*)(localVarBase + __argBase));
                 continue;
             }
@@ -5364,10 +5352,6 @@ LoopStart:
                 MethodInfo* __methodInfo = ((MethodInfo*)imi->resolveDatas[*(uint32_t*)(ip + 8)]);
                 uint16_t __argBase = *(uint16_t*)(ip + 2);
                 uint16_t __ret = *(uint16_t*)(ip + 4);
-                if (metadata::IsInstanceMethod(__methodInfo))
-                {
-                    CHECK_NOT_NULL_THROW((localVarBase + __argBase)->obj);
-                }
                 CALL_INTERP_RET((ip + 16), __methodInfo, (StackObject*)(void*)(localVarBase + __argBase), (void*)(localVarBase + __ret));
                 continue;
             }

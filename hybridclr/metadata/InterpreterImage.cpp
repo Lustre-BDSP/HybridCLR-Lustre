@@ -767,6 +767,16 @@ void InterpreterImage::InitCustomAttributes()
         }
     }
     IL2CPP_ASSERT(_tokenCustomAttributes.size() == _customAttributeHandles.size());
+
+    // [MarshalAs] is not kept as an attribute but in a table of its own; its parent: bit 0 = a parameter, else a field
+    for (uint32_t rowIndex = 1, n = _rawImage->GetTableRowNum(TableType::FIELDMARSHAL); rowIndex <= n; rowIndex++)
+    {
+        TbFieldMarshal data = _rawImage->ReadFieldMarshal(rowIndex);
+        if (!(data.parent & 1))
+        {
+            _fieldMarshalBlobs[data.parent >> 1] = data.nativeType;
+        }
+    }
     // add extra Il2CppCustomAttributeTypeRange for compute count
     _customAttributeHandles.push_back({0, EncodeWithIndex((int32_t)_customAttribues.size())});
 }
