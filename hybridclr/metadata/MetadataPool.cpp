@@ -22,6 +22,7 @@
 
 #include "utils/MemoryPool.h"
 #include "vm/MetadataAlloc.h"
+#include "vm/Class.h"
 #include "vm/MetadataLock.h"
 #include "vm/GlobalMetadata.h"
 
@@ -258,6 +259,17 @@ static void InitMetadataPool()
         Il2CppType& byRefType = s_byRefPrimitiveTypes[i];
         byRefType.type = (Il2CppTypeEnum)i;
         byRefType.byref = 1;
+    }
+    // their type definitions, as compiled code's primitive types have them: whoever writes a type's name (Dictionary<int, ...>, an exception's
+    // text) reads the name through this handle
+    static const Il2CppTypeEnum s_withDefinition[] = {IL2CPP_TYPE_VOID, IL2CPP_TYPE_BOOLEAN, IL2CPP_TYPE_CHAR, IL2CPP_TYPE_I1, IL2CPP_TYPE_U1, IL2CPP_TYPE_I2, IL2CPP_TYPE_U2,
+                                                      IL2CPP_TYPE_I4,   IL2CPP_TYPE_U4,      IL2CPP_TYPE_I8,   IL2CPP_TYPE_U8, IL2CPP_TYPE_R4, IL2CPP_TYPE_R8, IL2CPP_TYPE_STRING,
+                                                      IL2CPP_TYPE_I,    IL2CPP_TYPE_U,       IL2CPP_TYPE_OBJECT};
+    for (Il2CppTypeEnum i : s_withDefinition)
+    {
+        const Il2CppClass* klass = il2cpp::vm::Class::FromIl2CppType(&s_primitiveTypes[(int)i]);
+        s_primitiveTypes[(int)i].data = klass->byval_arg.data;
+        s_byRefPrimitiveTypes[(int)i].data = klass->byval_arg.data;
     }
     s_Il2CppTypePool = new Il2CppTypeHashSet();
     s_Il2CppArrayTypePool = new Il2CppArrayTypeHashSet();

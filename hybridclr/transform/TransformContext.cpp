@@ -19,6 +19,8 @@
 // SOFTWARE.
 
 #include "TransformContext.h"
+#include <string>
+#include "metadata/GenericMethod.h"
 #include "Transform.h"
 #include "CopyRemover.h"
 
@@ -2723,41 +2725,78 @@ void TransformContext::TransformBody(int32_t depth, int32_t localVarOffset, inte
     BuildInterpMethodInfo(result);
 }
 
-static const MethodInfo* FindStaticInterfaceMethod(metadata::Image* image, Il2CppClass* klass, const MethodInfo* method)
+// The static member of a type that implements an interface's static abstract (or virtual) one: from the type's vtable, which has the mapping the
+// compiler recorded. Should it not be there (compiled types), by name and signature: an explicit implementation is called <interface>.<name>,
+// and one that names this interface goes before the type's own method of that name.
+static const MethodInfo* FindStaticInterfaceMethod(Il2CppClass* klass, const MethodInfo* method)
 {
-    const MethodInfo* impl = image->FindImplMethod(klass, method);
-    if (impl && !hybridclr::metadata::IsInstanceMethod(impl) && !hybridclr::metadata::IsInterface(impl->klass->flags))
+    il2cpp::vm::Class::Init(klass);
+    if (method->slot != kInvalidIl2CppMethodSlot) // (as an index, that number reads 1 MB behind the class)
     {
-        return impl;
+        const MethodInfo* impl = il2cpp::vm::Class::GetVirtualMethod(klass, method);
+        if (impl && !hybridclr::metadata::IsInstanceMethod(impl) && !hybridclr::metadata::IsInterface(impl->klass->flags) && std::strcmp(impl->klass->name, klass->name) == 0)
+        {
+            return impl;
+        }
     }
-    // by name (an explicit implementation is called <interface>.<name>) and signature
+    const Il2CppGenericInst* methodInst = method->genericMethod ? method->genericMethod->context.method_inst : nullptr;
     size_t nameLen = std::strlen(method->name);
-    for (Il2CppClass* type = klass; type; type = type->parent)
+    std::string interfaceName = method->klass->name;
+    interfaceName = interfaceName.substr(0, interfaceName.find('`'));
+    const MethodInfo* found = nullptr;
+    for (Il2CppClass* type = klass; type && !found; type = type->parent)
     {
         void* iter = nullptr;
         while (const MethodInfo* m = il2cpp::vm::Class::GetMethods(type, &iter))
         {
             size_t len = std::strlen(m->name);
-            if (hybridclr::metadata::IsInstanceMethod(m) || m->parameters_count != method->parameters_count || len < nameLen ||
-                std::strcmp(m->name + len - nameLen, method->name) || (len > nameLen && m->name[len - nameLen - 1] != '.') ||
-                !il2cpp::metadata::Il2CppTypeEqualityComparer::AreEqual(m->return_type, method->return_type))
+            bool isExplicit = len > nameLen;
+            if (hybridclr::metadata::IsInstanceMethod(m) || m->parameters_count != method->parameters_count || len < nameLen || m->is_generic != (methodInst != nullptr) ||
+                std::strcmp(m->name + len - nameLen, method->name) || (isExplicit && m->name[len - nameLen - 1] != '.'))
             {
                 continue;
             }
-            bool same = true;
+            if (methodInst)
+            {
+                m = il2cpp::metadata::GenericMethod::GetMethod(m->is_inflated ? m->genericMethod->methodDefinition : m,
+                                                               type->generic_class ? GetGenericClassContext(type->generic_class).class_inst : nullptr, methodInst);
+                if (!m)
+                {
+                    continue;
+                }
+            }
+            bool same = il2cpp::metadata::Il2CppTypeEqualityComparer::AreEqual(m->return_type, method->return_type);
             for (uint8_t i = 0; same && i < m->parameters_count; i++)
             {
                 same = il2cpp::metadata::Il2CppTypeEqualityComparer::AreEqual(GET_METHOD_PARAMETER_TYPE(m->parameters[i]), GET_METHOD_PARAMETER_TYPE(method->parameters[i]));
             }
-            if (same)
+            if (!same)
             {
-                return m;
+                continue;
+            }
+            if (isExplicit)
+            {
+                std::string prefix(m->name, len - nameLen - 1);
+                prefix = prefix.substr(0, prefix.find('<'));
+                size_t dot = prefix.find_last_of(".+/");
+                if ((dot == std::string::npos ? prefix : prefix.substr(dot + 1)) == interfaceName)
+                {
+                    return m;
+                }
+            }
+            else if (!found)
+            {
+                found = m;
             }
         }
     }
+    if (found)
+    {
+        return found;
+    }
     if (method->flags & METHOD_ATTRIBUTE_ABSTRACT)
     {
-        TEMP_FORMAT(errMsg, "No static method for %s.%s::%s", method->klass->namespaze, method->klass->name, method->name);
+        TEMP_FORMAT(errMsg, "No static method of %s for %s.%s::%s", klass->name, method->klass->namespaze, method->klass->name, method->name);
         RaiseExecutionEngineException(errMsg);
     }
     return method;
@@ -6087,7 +6126,7 @@ void TransformContext::TransformBodyImpl(int32_t depth, int32_t localVarOffset)
                 if (!hybridclr::metadata::IsInstanceMethod(shareMethod))
                 {
                     // a static member of an interface (static abstract / virtual): the type itself has it, or the interface's own body runs
-                    shareMethod = FindStaticInterfaceMethod(image, conKlass, shareMethod);
+                    shareMethod = FindStaticInterfaceMethod(conKlass, shareMethod);
                     goto LabelCall;
                 }
 

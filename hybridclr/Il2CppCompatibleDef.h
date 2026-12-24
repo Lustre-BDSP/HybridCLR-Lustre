@@ -102,6 +102,7 @@
 #endif
 
 #if defined(HYBRIDCLR_POISON_MEMORY)
+#include <cstring>
 // a test build: memory that nobody cleared holds garbage for certain, not only sometimes
 namespace hybridclr
 {

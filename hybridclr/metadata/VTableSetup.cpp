@@ -196,15 +196,13 @@ void VTableSetUp::ComputeInterfaceVtables(Il2CppType2TypeDeclaringTreeMap& cache
 {
     IL2CPP_ASSERT(hybridclr::metadata::IsInterface(_typeDef.flags));
 
-    if (IsInterType())
+    // the place in the list is the slot, for compiled interfaces as well
+    uint16_t slotIdx = 0;
+    for (auto& vm : _virtualMethods)
     {
-        uint16_t slotIdx = 0;
-        for (auto& vm : _virtualMethods)
-        {
-            Il2CppMethodDefinition* methodDef = (Il2CppMethodDefinition*)vm.method;
-            IL2CPP_ASSERT(methodDef->slot == slotIdx);
-            slotIdx++;
-        }
+        const Il2CppMethodDefinition methodDef = il2cpp::vm::GlobalMetadata::GetMethodDefinitionFromHandle(vm.method);
+        IL2CPP_ASSERT(methodDef.slot == slotIdx);
+        slotIdx++;
     }
 }
 

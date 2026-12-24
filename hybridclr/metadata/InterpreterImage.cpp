@@ -26,6 +26,7 @@
 #include <algorithm>
 
 #include "il2cpp-class-internals.h"
+#include "metadata/GenericMethod.h"
 #include "vm/GlobalMetadata.h"
 #include "vm/Type.h"
 #include "vm/Field.h"
@@ -1326,7 +1327,9 @@ void InterpreterImage::InitMethodDefs()
             {
                 typeDef.bitfield |= (1 << (il2cpp::vm::kBitHasFinalizer - 1));
             }
-            if (isInterface && IsInstanceMethod(md) && IsVirtualMethod(md.flags))
+            // static abstract and virtual members count too, as IL2CPP numbers them in compiled interfaces: the vtable code takes a method's
+            // place among the interface's virtual ones for its slot, and without them every member behind a static one was off by one
+            if (isInterface && IsVirtualMethod(md.flags))
             {
                 md.slot = slotIdx++;
             }
@@ -2115,6 +2118,15 @@ const MethodInfo* InterpreterImage::GetMethodInfoFromVTableSlot(const Il2CppClas
         {
             Il2CppClass* implClass = il2cpp::vm::Class::FromIl2CppType(vmi.type);
             IL2CPP_ASSERT(implClass != klass);
+            if (implClass->generic_class)
+            {
+                // a default member of a generic interface. As for compiled classes, not its class's generic data here: that data may need the
+                // vtable being built (a constrained call on this very type). Class::InitLocked sees to it once the vtable stands.
+                Il2CppGenericMethod genericMethod = {};
+                genericMethod.methodDefinition = il2cpp::vm::GlobalMetadata::GetMethodInfoFromMethodHandle(vmi.method);
+                genericMethod.context.class_inst = GetGenericClassContext(implClass->generic_class).class_inst;
+                return il2cpp::metadata::GenericMethod::GetMethod(genericMethod, IL2CPP_RGCTX_INIT_MODE_DISABLE);
+            }
             il2cpp::vm::Class::SetupMethods(implClass);
             for (uint32_t i = 0; i < implClass->method_count; i++)
             {
