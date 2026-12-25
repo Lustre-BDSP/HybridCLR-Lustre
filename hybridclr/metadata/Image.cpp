@@ -832,6 +832,8 @@ void Image::ReadMethodBody(const Il2CppMethodDefinition& methodDef, const TbMeth
         }
         if (body.flags & (uint8_t)CorILMethodFormat::MoreSects)
         {
+            // The size of a section is its clauses and its header of 4 bytes. Some writers (AsmResolver) leave the header out; the
+            // .NET runtime reads both, so whole clauses are counted here, whichever it is.
             const byte* nextSection = (const byte*)GetAlignBorder<4>(body.ilcodes + body.codeSize);
             while (true)
             {
@@ -845,8 +847,8 @@ void Image::ReadMethodBody(const Il2CppMethodDefinition& methodDef, const TbMeth
                 {
                     CorILEHSectionHeaderFat* ehSec = (CorILEHSectionHeaderFat*)nextSection;
                     uint32_t dataSize = (uint32_t)ehSec->dataSize0 | ((uint32_t)ehSec->dataSize1 << 8) | ((uint32_t)ehSec->dataSize2 << 16);
-                    IL2CPP_ASSERT(dataSize % 24 == 4);
-                    uint32_t ehCount = (dataSize - 4) / 24;
+                    IL2CPP_ASSERT(dataSize % 24 == 4 || dataSize % 24 == 0);
+                    uint32_t ehCount = dataSize / 24;
                     body.exceptionClauses.reserve(ehCount);
                     for (uint32_t i = 0; i < ehCount; i++)
                     {
@@ -855,13 +857,13 @@ void Image::ReadMethodBody(const Il2CppMethodDefinition& methodDef, const TbMeth
                         body.exceptionClauses.push_back(
                             {(CorILExceptionClauseType)eh.flags, eh.tryOffset, eh.tryLength, eh.handlerOffset, eh.handlerLength, eh.classTokenOrFilterOffset});
                     }
-                    nextSection += dataSize;
+                    nextSection += 4 + ehCount * 24;
                 }
                 else
                 {
                     CorILEHSectionHeaderSmall* ehSec = (CorILEHSectionHeaderSmall*)nextSection;
-                    IL2CPP_ASSERT(ehSec->dataSize % 12 == 4);
-                    uint32_t ehCount = (ehSec->dataSize - 4) / 12;
+                    IL2CPP_ASSERT(ehSec->dataSize % 12 == 4 || ehSec->dataSize % 12 == 0);
+                    uint32_t ehCount = ehSec->dataSize / 12;
                     body.exceptionClauses.reserve(ehCount);
                     for (uint32_t i = 0; i < ehCount; i++)
                     {
@@ -871,7 +873,7 @@ void Image::ReadMethodBody(const Il2CppMethodDefinition& methodDef, const TbMeth
                                                          ((uint32_t)eh.handlerOffset1 << 8) + eh.handlerOffset0, eh.handlerLength,
                                                          eh.classTokenOrFilterOffset});
                     }
-                    nextSection += ehSec->dataSize;
+                    nextSection += 4 + ehCount * 12;
                 }
                 if (!(kind & (byte)CorILSecion::MoreSects))
                 {
