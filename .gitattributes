@@ -1,3 +1,7 @@
 *.patch -text
 *.inc -text
 unity7/install_sdk.py text eol=lf
+
+# The installer validates and copies these pinned inputs byte for byte.
+hybridclr/** -text
+unity7/7000.0.0b2/manifest.json -text
