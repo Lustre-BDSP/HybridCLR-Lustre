@@ -1,0 +1,8 @@
+Include typeExplicitSizes (metadata v112) in the AOT metadata range
+
+diff --git a/libil2cpp/vm/GlobalMetadata.cpp b/libil2cpp/vm/GlobalMetadata.cpp
+index 81139ce7d68567267ca1cadb08bb91b9764a97e6..baeb8051a71c617596ddb8d2cc0d48cc1b899b08 100644
+--- a/libil2cpp/vm/GlobalMetadata.cpp
++++ b/libil2cpp/vm/GlobalMetadata.cpp
+@@ -578,0 +579 @@ bool il2cpp::vm::GlobalMetadata::Initialize(int32_t* imagesCount, int32_t* assem
++    metadataSize = std::max(metadataSize, (size_t)s_GlobalMetadataHeader->typeExplicitSizes.offset + s_GlobalMetadataHeader->typeExplicitSizes.size);   // a22 (v112) section the a12 patch did not know

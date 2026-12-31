@@ -1,0 +1,18 @@
+GetVirtualMethod: a method without a slot is no index (crash on iOS); Il2CppMethodPointer with a prototype
+
+diff --git a/libil2cpp/il2cpp-api-types.h b/libil2cpp/il2cpp-api-types.h
+index 7fccc7770f00f1f8703ad279ebffabf460ecc232..1a7a9c349289485c9569c18e4c6440f0bb6cd688 100644
+--- a/libil2cpp/il2cpp-api-types.h
++++ b/libil2cpp/il2cpp-api-types.h
+@@ -123 +123 @@ typedef struct Il2CppStackFrameInfo
+-typedef void(*Il2CppMethodPointer)();
++typedef void(*Il2CppMethodPointer)(void);
+diff --git a/libil2cpp/vm/Class.cpp b/libil2cpp/vm/Class.cpp
+index cfe24edede5e278ec2a64364f0ad712bc7d29730..9a9c19f7e90cf4ad0e41216522f7c9002984505b 100644
+--- a/libil2cpp/vm/Class.cpp
++++ b/libil2cpp/vm/Class.cpp
+@@ -2839,0 +2840,4 @@ namespace vm
++        // HybridCLR: a static abstract / virtual interface member has no slot; the number that says so must not become an index
++        if (virtualMethod->slot == kInvalidIl2CppMethodSlot)
++            return NULL;
++

@@ -1,0 +1,3 @@
+*.patch -text
+*.inc -text
+unity7/install_sdk.py text eol=lf

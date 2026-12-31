@@ -1,0 +1,9 @@
+Il2CppTypeHash.h: size_t defined by itself
+
+diff --git a/libil2cpp/metadata/Il2CppTypeHash.h b/libil2cpp/metadata/Il2CppTypeHash.h
+index 1e528389379524649f22e15c80ea470730bd1ac2..21388dc2c5cdc52acd1bea2f545404261b770d55 100644
+--- a/libil2cpp/metadata/Il2CppTypeHash.h
++++ b/libil2cpp/metadata/Il2CppTypeHash.h
+@@ -2,0 +3,2 @@
++#include <stddef.h>
++

@@ -1,0 +1,45 @@
+Marshal goes to the interpreter's struct marshaler for interpreted types
+
+diff --git a/libil2cpp/icalls_monoaot/System.Private.CoreLib/System.Runtime.InteropServices/Marshal.cpp b/libil2cpp/icalls_monoaot/System.Private.CoreLib/System.Runtime.InteropServices/Marshal.cpp
+index 4dd6809e283145db0d320850e692de0f7b5325f5..83a0e1ea9bd094ec71e41bef9991ae80cd760979 100644
+--- a/libil2cpp/icalls_monoaot/System.Private.CoreLib/System.Runtime.InteropServices/Marshal.cpp
++++ b/libil2cpp/icalls_monoaot/System.Private.CoreLib/System.Runtime.InteropServices/Marshal.cpp
+@@ -24,0 +25 @@
++#include "hybridclr/metadata/StructMarshaler.h"
+@@ -70 +71,7 @@ namespace InteropServices
+-        if (typeInfo->native_size != -1)
++        if (hybridclr::metadata::StructMarshaler::Handles(typeInfo))
++        {
++            int32_t size = hybridclr::metadata::StructMarshaler::SizeOf(typeInfo);
++            if (size != -1)
++                return size;
++        }
++        else if (typeInfo->native_size != -1)
+@@ -207,0 +215,3 @@ namespace InteropServices
++        if (hybridclr::metadata::StructMarshaler::Handles(type) && hybridclr::metadata::StructMarshaler::Free(type, reinterpret_cast<void*>(ptr)))
++            return;
++
+@@ -249 +259,6 @@ namespace InteropServices
+-        if (type->interopData != NULL && type->interopData->pinvokeMarshalFromNativeFunction != NULL)
++        if (hybridclr::metadata::StructMarshaler::Handles(type))
++        {
++            if (hybridclr::metadata::StructMarshaler::FromNative(type, reinterpret_cast<void*>(ptr), vm::Class::IsValuetype(type) ? vm::Object::GetRawData(structure) : structure))
++                return;
++        }
++        else if (type->interopData != NULL && type->interopData->pinvokeMarshalFromNativeFunction != NULL)
+@@ -260 +275 @@ namespace InteropServices
+-        if (type->native_size != -1)
++        if (type->native_size != -1 && !hybridclr::metadata::StructMarshaler::Handles(type))
+@@ -292 +307,8 @@ namespace InteropServices
+-        if (type->interopData != NULL && type->interopData->pinvokeMarshalToNativeFunction != NULL)
++        if (hybridclr::metadata::StructMarshaler::Handles(type))
++        {
++            if (fDeleteOld)
++                hybridclr::metadata::StructMarshaler::Free(type, reinterpret_cast<void*>(ptr));
++            if (hybridclr::metadata::StructMarshaler::ToNative(type, type->byval_arg.type == IL2CPP_TYPE_CLASS ? structure : vm::Object::GetRawData(structure), reinterpret_cast<void*>(ptr)))
++                return;
++        }
++        else if (type->interopData != NULL && type->interopData->pinvokeMarshalToNativeFunction != NULL)
+@@ -304 +326 @@ namespace InteropServices
+-        if (type->native_size != -1)
++        if (type->native_size != -1 && !hybridclr::metadata::StructMarshaler::Handles(type))

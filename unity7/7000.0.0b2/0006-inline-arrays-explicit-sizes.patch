@@ -1,0 +1,50 @@
+Inline arrays and explicit sizes of interpreted types; the interpreter's entry for generic struct methods that have no boxed one; InvokeFullyShared
+
+diff --git a/libil2cpp/metadata/GenericMethod.cpp b/libil2cpp/metadata/GenericMethod.cpp
+index 6027ec44a31285939bbac13216e5bacd6aaa9ccd..4b1b1647696636dbce3e732846aed913e4c3ad68 100644
+--- a/libil2cpp/metadata/GenericMethod.cpp
++++ b/libil2cpp/metadata/GenericMethod.cpp
+@@ -98,0 +99,11 @@ namespace metadata
++    bool GenericMethod::InvokeFullyShared(const MethodInfo* method, void* obj, void** args, void* retVal)
++    {
++        if (!method->is_inflated || !method->has_full_generic_sharing_signature || method->isInterpterImpl)
++            return false;
++        const FullySharedGenericMethodInfo* shared = reinterpret_cast<const FullySharedGenericMethodInfo*>(method);
++        if (!shared->rawDirectMethodPointer || !shared->rawInvokerMethod || shared->rawDirectMethodPointer == Method::GetEntryPointNotFoundMethodInfo()->methodPointer)
++            return false;
++        shared->rawInvokerMethod(shared->rawDirectMethodPointer, method, obj, args, retVal);
++        return true;
++    }
++
+@@ -433,0 +445,7 @@ namespace metadata
++        // Compiled code for the method of a generic struct, but no entry for calls through an interface or a boxed value, because no compiled
++        // code makes such a call: the interpreter has one (Dictionary<(Texture, Rect), int> of an interpreted assembly needs it).
++        if (!newMethod->isInterpterImpl && isAotImplByInterp && isAdjustorThunkMethod && !indirectCallViaInvokers &&
++            newMethod->virtualMethodPointer == Method::GetEntryPointNotFoundMethodInfo()->methodPointer)
++        {
++            newMethod->virtualMethodPointer = newMethod->virtualMethodPointerCallByInterp = hybridclr::interpreter::InterpreterModule::GetAdjustThunkMethodPointer(newMethod);
++        }
+diff --git a/libil2cpp/metadata/GenericMethod.h b/libil2cpp/metadata/GenericMethod.h
+index 5801344dcd56f165de1c9a9387d94b61331bfa81..2dc5dc223bfd17685d05d65626e7e2b00c7698ea 100644
+--- a/libil2cpp/metadata/GenericMethod.h
++++ b/libil2cpp/metadata/GenericMethod.h
+@@ -23,0 +24,4 @@ namespace metadata
++        // HybridCLR: the compiled, fully shared body of a generic method, called directly (this: the value itself for a struct). False when
++        // the method is not of that kind. Its public method pointers may be placeholders that only throw.
++        static bool InvokeFullyShared(const MethodInfo* method, void* obj, void** args, void* retVal);
++
+diff --git a/libil2cpp/vm/GlobalMetadata.cpp b/libil2cpp/vm/GlobalMetadata.cpp
+index 6a15ba3779f6a2b7637c93a96134948f3e62aaa7..31161f1315d9a3c233c8601dc76bd172f27b957b 100644
+--- a/libil2cpp/vm/GlobalMetadata.cpp
++++ b/libil2cpp/vm/GlobalMetadata.cpp
+@@ -1675,0 +1676,4 @@ int32_t il2cpp::vm::GlobalMetadata::GetInlineArrayLengthForType(const Il2CppType
++    if (hybridclr::metadata::IsInterpreterType((Il2CppMetadataTypeHandle)type->data.typeHandle))
++    {
++        return hybridclr::metadata::MetadataModule::GetImage((Il2CppMetadataTypeHandle)type->data.typeHandle)->GetInlineArrayLength((Il2CppMetadataTypeHandle)type->data.typeHandle);
++    }
+@@ -1680,0 +1685,5 @@ int32_t il2cpp::vm::GlobalMetadata::GetExplicitSizeForType(const Il2CppType* typ
++    if (hybridclr::metadata::IsInterpreterType((Il2CppMetadataTypeHandle)type->data.typeHandle))
++    {
++        int32_t size = (int32_t)hybridclr::metadata::MetadataModule::GetImage((Il2CppMetadataTypeHandle)type->data.typeHandle)->GetClassLayout((Il2CppMetadataTypeHandle)type->data.typeHandle).classSize;
++        return size > 0 ? size : -1;
++    }

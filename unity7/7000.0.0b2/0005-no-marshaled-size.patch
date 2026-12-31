@@ -1,0 +1,9 @@
+Interpreter types record no marshaled size in the new FieldMarshaledInfo
+
+diff --git a/libil2cpp/vm/GlobalMetadata.cpp b/libil2cpp/vm/GlobalMetadata.cpp
+index baeb8051a71c617596ddb8d2cc0d48cc1b899b08..6a15ba3779f6a2b7637c93a96134948f3e62aaa7 100644
+--- a/libil2cpp/vm/GlobalMetadata.cpp
++++ b/libil2cpp/vm/GlobalMetadata.cpp
+@@ -1590 +1590 @@ il2cpp::vm::FieldMarshaledInfo il2cpp::vm::GlobalMetadata::GetFieldMarshaledInfo
+-        return -1;
++        return { -1, 0, NULL };

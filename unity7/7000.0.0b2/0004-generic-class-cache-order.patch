@@ -1,0 +1,20 @@
+GenericClass: insert the HybridCLR cache copy after cached_class is published (as upstream); before, it cached null
+
+diff --git a/libil2cpp/vm/GenericClass.cpp b/libil2cpp/vm/GenericClass.cpp
+index 725ec71a9f29ecee7bb9805ede14a51982a1b458..a03e8ab52237383aa142e16ca0e8fa3a586a136d 100644
+--- a/libil2cpp/vm/GenericClass.cpp
++++ b/libil2cpp/vm/GenericClass.cpp
+@@ -264,4 +263,0 @@ namespace vm
+-            Il2CppGenericClass* cloneGclass = (Il2CppGenericClass*)IL2CPP_MALLOC_ZERO(sizeof(Il2CppGenericClass));
+-            *cloneGclass = *gclass;
+-            s_GenericClassSet.insert(cloneGclass);
+-
+@@ -273,0 +270,8 @@ namespace vm
++
++            // HybridCLR's cache of generic classes: the copy is taken AFTER cached_class is published (as upstream
++            // il2cpp_plus does). Taken before (mmm1h's a12 port), it held cached_class = null, and the next lookup of the same
++            // instance through another Il2CppGenericClass returned null - a22 Linux: SIGSEGV in GetPtrClass on
++            // UnsafeList<float3>* while the job system built its reflection data at start-up.
++            Il2CppGenericClass* cloneGclass = (Il2CppGenericClass*)IL2CPP_MALLOC_ZERO(sizeof(Il2CppGenericClass));
++            *cloneGclass = *gclass;
++            s_GenericClassSet.insert(cloneGclass);

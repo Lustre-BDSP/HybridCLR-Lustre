@@ -1,0 +1,9 @@
+Qualify GetIndexForTypeDefinitionInternal in GetLengthForTypeFromSection (a22-only function the a12 patch did not cover)
+
+diff --git a/libil2cpp/vm/GlobalMetadata.cpp b/libil2cpp/vm/GlobalMetadata.cpp
+index 0b3990b1a1ec1d91483b9021788cb43a8f158486..81139ce7d68567267ca1cadb08bb91b9764a97e6 100644
+--- a/libil2cpp/vm/GlobalMetadata.cpp
++++ b/libil2cpp/vm/GlobalMetadata.cpp
+@@ -1647 +1647 @@ static int32_t GetLengthForTypeFromSection(const Il2CppType* type, Il2CppSection
+-    uint32_t typeIndex = GetIndexForTypeDefinitionInternal(type->data.typeHandle);
++    uint32_t typeIndex = il2cpp::vm::GlobalMetadata::GetIndexForTypeDefinitionInternal(type->data.typeHandle);   // a22-only free function: the patch made this a GlobalMetadata member
