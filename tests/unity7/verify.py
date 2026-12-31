@@ -61,8 +61,8 @@ def main():
              f"/I{external / 'baselib/Platforms/Windows/Include'}",
              f"/I{external / 'google/sparsehash'}",
              f"/I{external / 'bdwgc/include'}",
-             f"/I{args.unity_il2cpp.resolve() / 'libmono'}",
-             f"/FI{native / 'Il2CppVersionCompatibleDefs.h'}"]
+             f"/I{args.unity_il2cpp.resolve() / 'libmono'}"]
+    installed_guard = native / "Il2CppVersionCompatibleDefs.h"
     experimental = ["/DHYBRIDCLR_UNITY7_EXPERIMENTAL=1"]
     tests = Path(__file__).resolve().parent
     report = {"scope": "Win64 C++ source probes; no IL2CPP Player or mobile execution",
@@ -70,16 +70,33 @@ def main():
               "mono_net_bcl": mono_net_bcl,
               "checks": [], "translation_units": [], "excluded": []}
 
-    def compile_to_log(name, tail, opt_in=True):
-        command = [compiler, *flags, *(experimental if opt_in else []), *map(str, tail)]
+    def compile_to_log(name, tail, opt_in=True, header=None):
+        command = [compiler, *flags, f"/FI{header or installed_guard}",
+                   *(experimental if opt_in else []), *map(str, tail)]
         result = subprocess.run(command, cwd=output, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         (output / (name + ".log")).write_bytes(result.stdout)
         return result.returncode, result.stdout.decode(locale.getencoding(), errors="replace")
 
-    code, text = compile_to_log("default-version-guard", ["/Zs", tests / "generic_context.cpp"], False)
-    guard_passed = (code != 0 and "Unity 7 native support is incomplete" in text) if version >= 70000000 else code == 0
-    report["checks"].append({"name": "default-version-guard", "passed": guard_passed,
-                             "compiler_exit": code})
+    if version >= 70000000:
+        # The installed SDK deliberately supplies the opt-in in UnityVersion.inc.
+        # Test the real guard against isolated generated headers with invalid configurations.
+        for name, definitions in (
+            ("guard-no-opt-in", "#define HYBRIDCLR_UNITY_VERSION 70000000\n"),
+            ("guard-unsupported-version", "#define HYBRIDCLR_UNITY_VERSION 70000001\n"
+             "#define HYBRIDCLR_UNITY7_EXPERIMENTAL 1\n"),
+        ):
+            fixture = output / name
+            (fixture / "generated").mkdir(parents=True)
+            test_header = fixture / installed_guard.name
+            shutil.copyfile(installed_guard, test_header)
+            (fixture / "generated" / "UnityVersion.inc").write_text(definitions, encoding="utf-8")
+            source = fixture / "empty.cpp"
+            source.write_text("int main() { return 0; }\n", encoding="utf-8")
+            code, text = compile_to_log(name, ["/Zs", source], False, header=test_header)
+            report["checks"].append({"name": name, "passed": code != 0 and
+                                     "Unity 7 native support is incomplete" in text, "compiler_exit": code})
+    code, _ = compile_to_log("installed-version-guard", ["/Zs", tests / "generic_context.cpp"], False)
+    report["checks"].append({"name": "installed-version-guard", "passed": code == 0, "compiler_exit": code})
     exe = output / "generic_context.exe"
     code, _ = compile_to_log("generic-context", [tests / "generic_context.cpp", f"/Fe{exe}"])
     run_code = subprocess.run([str(exe)], cwd=output).returncode if code == 0 else None
