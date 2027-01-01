@@ -91,7 +91,11 @@ def apply_patches(sdk, version):
     # git must not find a repository around the project: it would skip every file as "outside"
     env = dict(os.environ, GIT_CEILING_DIRECTORIES=os.path.dirname(os.path.realpath(sdk)))
     for patch in sorted(f for f in os.listdir(folder) if f.endswith('.patch')):
-        subprocess.run(['git', 'apply', '--unidiff-zero', '--whitespace=nowarn', os.path.join(folder, patch)], cwd=sdk, env=env, check=True)
+        # Applying outside a repository still reads the host's Git config. Preserve the bytes
+        # of the pinned SDK on hosts configured to write CRLF.
+        subprocess.run(['git', '-c', 'core.autocrlf=false', '-c', 'core.eol=lf',
+                        'apply', '--unidiff-zero', '--whitespace=nowarn', os.path.join(folder, patch)],
+                       cwd=sdk, env=env, check=True)
 
 
 def same_sources(version, commit):
@@ -154,9 +158,10 @@ def main():
     if a.android:
         merge(os.path.join(engines or '', 'AndroidPlayer', 'il2cpp'), sdk, replace=False)
         merge(os.path.join(sdk, 'Platforms', 'Android'), os.path.join(sdk, 'CI', 'artifacts', 'publish', 'Platforms', 'Android'))
-        backend = os.path.join(sdk, 'build', 'deploy', 'bee_backend')       # Gradle's compile looks for it beside il2cpp
-        if os.path.isdir(backend):
-            merge(backend, os.path.join(sdk, 'il2cpp', 'bin', 'Release', 'net10.0', 'bee_backend'))
+    # The out-of-process compiler looks for Bee beside il2cpp in the development layout.
+    backend = os.path.join(sdk, 'build', 'deploy', 'bee_backend')
+    if os.path.isdir(backend):
+        merge(backend, os.path.join(sdk, 'il2cpp', 'bin', 'Release', 'net10.0', 'bee_backend'))
     with open(os.path.join(package, 'package.json'), encoding='utf-8') as f, open(os.path.join(generated, 'libil2cpp-version.txt'), 'w', encoding='utf-8') as g:
         g.write(json.load(f)['version'])
     if a.package:
