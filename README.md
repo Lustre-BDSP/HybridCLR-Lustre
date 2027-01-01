@@ -6,8 +6,8 @@ by Code Philosophy, in the [port to Unity 7](https://github.com/mmm1h/hybridclr/
 An iPhone lets no app make code while it runs. So Lustre's phone app holds only its own code, compiled ahead, and the game's code, which comes from the player's own copy of
 the game, is interpreted. The PC and Mac versions do not use any of this.
 
-**State:** Unity **7000.0.0b2** only. The game runs with it in a Linux test player and in Android's emulator. It has not run on a phone yet, and the Android and
-iOS versions of Lustre are not released.
+**State:** Unity **7000.0.0b2** only. The game runs with it in a Linux test player and in Android's emulator. The interpreter's own tests
+also pass on a real Android device (AYN Thor, reported by maxiking913); Lustre itself has not run on a phone yet, and its Android and iOS versions are not released.
 
 ## What is in here
 
@@ -35,8 +35,8 @@ unchanged one of that version, and prints the folder for `UNITY_IL2CPP_PATH`, wh
 The rest is in Lustre's guides: [Android](https://github.com/Lustre-BDSP/Lustre/blob/main/docs/PORTING_ANDROID.md),
 [iPhone and iPad](https://github.com/Lustre-BDSP/Lustre/blob/main/docs/PORTING_IOS.md).
 
-The script was run on Linux only. It knows the folders of macOS and Windows, but nobody has tried it there; if it says there that Unity's runtime is not the unchanged one,
-please open an issue.
+The script was run on Linux and Windows. It knows the folders of macOS, but nobody has tried it there; if it says there that Unity's runtime is not the unchanged one,
+please open an issue. If you cloned this repository on Windows before January 2027, clone it again: git had changed the line endings of the files then.
 
 ## Working on it
 
