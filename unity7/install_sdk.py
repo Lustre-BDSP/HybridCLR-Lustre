@@ -158,9 +158,10 @@ def main():
     if a.android:
         merge(os.path.join(engines or '', 'AndroidPlayer', 'il2cpp'), sdk, replace=False)
         merge(os.path.join(sdk, 'Platforms', 'Android'), os.path.join(sdk, 'CI', 'artifacts', 'publish', 'Platforms', 'Android'))
-        backend = os.path.join(sdk, 'build', 'deploy', 'bee_backend')       # Gradle's compile looks for it beside il2cpp
-        if os.path.isdir(backend):
-            merge(backend, os.path.join(sdk, 'il2cpp', 'bin', 'Release', 'net10.0', 'bee_backend'))
+    # The out-of-process compiler looks for Bee beside il2cpp in the development layout.
+    backend = os.path.join(sdk, 'build', 'deploy', 'bee_backend')
+    if os.path.isdir(backend):
+        merge(backend, os.path.join(sdk, 'il2cpp', 'bin', 'Release', 'net10.0', 'bee_backend'))
     with open(os.path.join(package, 'package.json'), encoding='utf-8') as f, open(os.path.join(generated, 'libil2cpp-version.txt'), 'w', encoding='utf-8') as g:
         g.write(json.load(f)['version'])
     if a.package:
